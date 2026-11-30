@@ -1,5 +1,5 @@
 /**
- * Every 10 minutes, asks GitHub to run the news workflow (.github/workflows/news.yml) through workflow_dispatch, which
+ * Every 15 minutes, asks GitHub to run the news workflow (.github/workflows/news.yml) through workflow_dispatch, which
  * GitHub runs at once: its own schedule came 3 to 8 hours apart in November 2026. The build, its checks and its
  * signature stay in the workflow; this Worker sends one request and holds no data.
  *

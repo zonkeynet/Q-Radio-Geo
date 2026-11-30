@@ -1,8 +1,20 @@
 # qp1ng-news-cron
 
 GitHub's own `schedule` ran the news workflow 3 to 8 hours apart in November 2026 instead of every 10 minutes. This
-Cloudflare Worker runs on a cron trigger every 10 minutes and asks GitHub to run `.github/workflows/news.yml` through
-`workflow_dispatch`, which starts at once.
+Cloudflare Worker runs on a cron trigger every 15 minutes and asks GitHub to run `.github/workflows/news.yml` through
+`workflow_dispatch`, which starts at once (verified 2026-11-30: dispatched at 07:50:25 UTC, the file built at 07:50:37).
+
+Why 15 minutes: the same freshness for headlines that change over hours, a third fewer requests to the 42 publishers
+(96 rounds a day). A round takes 13–23 s.
+
+## Nothing piles up
+
+- The `news-data` branch holds one commit with no parent, replaced on every run: the repository does not grow.
+- `news.json` is bounded: 48 hours and 900 headlines at most (about 300 KB).
+- No artifacts are uploaded. Run logs follow the repository's retention (Settings → Actions → General → Artifact and
+  log retention: 7 days is enough for this workflow).
+- The Worker keeps nothing: no storage, logs and observability off.
+- Overlapping runs cancel each other (`concurrency`), and a run stops after 8 minutes.
 
 - **The build stays on GitHub.** That covers the feeds, the placing tests, the file check and the signature. The
   Worker sends one request and keeps no data, so the Workers free plan is enough.
@@ -24,7 +36,7 @@ Cloudflare Worker runs on a cron trigger every 10 minutes and asks GitHub to run
 
    Paste the token at the prompt. It is never written to a file or to the repository. Until it is set, every run stops
    with "GITHUB_DISPATCH_TOKEN is not set" and does nothing else.
-3. Check that it works: in the Actions tab, News headlines runs should come every 10 minutes and say "workflow_dispatch".
+3. Check that it works: in the Actions tab, News headlines runs should come every 15 minutes and say "workflow_dispatch".
 
 ## Signing the headlines (once)
 

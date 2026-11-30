@@ -2,7 +2,7 @@
 /**
  * Builds the NEWS layer's headlines: the latest items of public RSS and Atom feeds, each placed on the globe from
  * the place named in it and tagged with a topic. Only the headline, a short summary and the link are kept.
- * .github/workflows/news.yml runs it every 10 minutes (when GitHub honours the schedule: runs come hours apart) and
+ * .github/workflows/news.yml runs it every 15 minutes (dispatched by workers/news-cron; GitHub's own schedule came hours apart) and
  * publishes the result to the news-data branch, which the page reads. Nothing is bundled with the site: an old copy
  * shown as current was worse than none. The file says when it was built (generated_at), when the page should call it
  * stale (stale_after), and how each feed answered (feeds[].n, feeds[].error).
@@ -21,7 +21,7 @@ const OUT = resolve(arg('out') || 'out/news.json');
 const GAZETTEER = join(dirname(fileURLToPath(import.meta.url)), 'news-gazetteer.json');
 const UA = 'Q-Radio-Geo/1.0 news reader (+https://github.com/zonkeynet/Q-Radio-Geo)';
 const MAX_AGE_H = 48, MAX_ITEMS = 900;
-// The schedule is every 10 minutes; past this the page shows the file's age as a warning (js/news.mjs).
+// Built every 15 minutes; past this the page shows the file's age as a warning (js/news.mjs).
 const STALE_AFTER_H = 2;
 
 // [name, feed URL, language, home country]. Public feeds offered for readers; only headlines, summaries and links

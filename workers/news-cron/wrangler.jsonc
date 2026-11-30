@@ -1,5 +1,5 @@
 {
-  // Dispatches .github/workflows/news.yml every 10 minutes (README.md). One outgoing request per run, no storage.
+  // Dispatches .github/workflows/news.yml every 15 minutes (README.md). One outgoing request per run, no storage.
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "qp1ng-news-cron",
   "main": "src/worker.js",
@@ -7,7 +7,7 @@
   "preview_urls": false,
   "compatibility_date": "2026-04-08",
   "triggers": {
-    "crons": ["*/10 * * * *"]
+    "crons": ["*/15 * * * *"]
   },
   "observability": {
     "enabled": false,
