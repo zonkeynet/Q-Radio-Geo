@@ -14,14 +14,16 @@ Cloudflare Worker runs on a cron trigger every 10 minutes and asks GitHub to run
    - **Repository access:** only `zonkeynet/Q-Radio-Geo`.
    - **Permissions:** Actions: **Read and write**, nothing else.
    - **Expiry:** one year, written in your calendar.
-2. From this folder:
+2. The Worker is deployed (2026-11-30, version fdfae2f9). Redeploy after a change with `npx wrangler deploy` from
+   this folder, or with `--config` from any folder that has wrangler installed. Then give it the token:
 
    ```
-   npx wrangler deploy
-   npx wrangler secret put GITHUB_DISPATCH_TOKEN
+   cd C:\Users\zonke\Documents\GitHub\Q-P1NG\tools\license-worker
+   npx wrangler secret put GITHUB_DISPATCH_TOKEN --config C:\Users\zonke\Documents\GitHub\Q-Radio-Geo\workers\news-cron\wrangler.jsonc
    ```
 
-   Paste the token at the prompt. It is never written to a file or to the repository.
+   Paste the token at the prompt. It is never written to a file or to the repository. Until it is set, every run stops
+   with "GITHUB_DISPATCH_TOKEN is not set" and does nothing else.
 3. Check that it works: in the Actions tab, News headlines runs should come every 10 minutes and say "workflow_dispatch".
 
 ## Signing the headlines (once)
@@ -29,19 +31,17 @@ Cloudflare Worker runs on a cron trigger every 10 minutes and asks GitHub to run
 The workflow signs `news.json` when the `NEWS_SIGNING_KEY` secret is set (`scripts/sign_news.mjs`). The key is the
 news role's own: it is not the AI catalog key.
 
-1. Create the key with Q-P1NG's tool, outside any repository:
+1. The key was created with Q-P1NG's tool, outside any repository: `%USERPROFILE%\.qp1ng-keys\news-1.json`.
+   - Key id: `3804659c3146f5b808bc8ab8b1c0202ec8218ed29c252df34ab884c12daa7f66`
+   - Public key: `bf07b61bc455e7c6e84ef77893f9af43717cde30b747a4934e0ebd046d738a65`
 
-   ```
-   python tools/catalog/catalog_trust.py keygen --out %USERPROFILE%\.qp1ng-keys\news.json
-   ```
-
-2. Store it as the repository's `NEWS_SIGNING_KEY` secret, with the file's whole JSON as its value:
-
-   ```
-   gh secret set NEWS_SIGNING_KEY --repo zonkeynet/Q-Radio-Geo < %USERPROFILE%\.qp1ng-keys\news.json
-   ```
-
-3. Give the public key and the key id it printed to Q-P1NG's trust root (the news role), so that the app checks it.
+   A new one, if it is ever needed: `python tools/catalog/catalog_trust.py keygen --out %USERPROFILE%\.qp1ng-keys\news-2.json`.
+2. Store it as the repository's `NEWS_SIGNING_KEY` secret:
+   - on github.com, open zonkeynet/Q-Radio-Geo → Settings → Secrets and variables → Actions → New repository secret;
+   - name: `NEWS_SIGNING_KEY`;
+   - value: the file's whole JSON (open it in Notepad, select all, copy).
+3. Give the public key and the key id above to Q-P1NG's trust root (the news role), so that the app checks the
+   signature.
 
 ## Test
 
