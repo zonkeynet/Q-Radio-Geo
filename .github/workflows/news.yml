@@ -25,11 +25,16 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          sparse-checkout: scripts
+          sparse-checkout: |
+            scripts
+            tests/news
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version: 22
+      # The placing and topic rules (scripts/news_place.mjs) on the headlines they once got wrong: none published if broken.
+      - name: Check the placing rules
+        run: node --test tests/news/place.test.mjs
       - name: Build the headlines
         run: node scripts/build_news.mjs --out out/news.json
       - name: Publish to the news-data branch
