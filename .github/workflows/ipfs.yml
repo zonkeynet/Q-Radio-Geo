@@ -28,21 +28,21 @@ env:
   DNSLINK: globe.qp1ng.com       # domains whose _dnslink TXT record points at the new CID
   WARM_SKIP: '^(data/surveillance/|db/)'          # not fetched to warm the gateway: loaded on demand
   WARM_EXTRA: data/places.json data/stations.json  # over 1 MB, but the default (radio) view needs them
-  FILEBASE_KEY: ${{ secrets.FILEBASE_KEY }}
-  FILEBASE_SECRET: ${{ secrets.FILEBASE_SECRET }}
-  FILEBASE_BUCKET: ${{ secrets.FILEBASE_BUCKET }}
-  CF_DNS_TOKEN: ${{ secrets.CF_DNS_TOKEN }}
-  CF_ZONE_ID: ${{ secrets.CF_ZONE_ID }}
 
 jobs:
   mirror:
     runs-on: ubuntu-24.04          # has the AWS CLI and jq
     timeout-minutes: 45
+    # Whether each service is set up, as booleans: the secrets themselves go only to the steps that use them, never to
+    # checkout, setup-node or npx's packages.
+    env:
+      HAS_FILEBASE: ${{ secrets.FILEBASE_KEY != '' && secrets.FILEBASE_SECRET != '' && secrets.FILEBASE_BUCKET != '' }}
+      HAS_DNS: ${{ secrets.CF_DNS_TOKEN != '' && secrets.CF_ZONE_ID != '' }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
       - name: Collect the site (the files GitHub Pages serves, without build scripts)
@@ -58,9 +58,10 @@ jobs:
           echo "cid=$cid" >> "$GITHUB_OUTPUT"
           echo "### IPFS mirror · \`$cid\`" >> "$GITHUB_STEP_SUMMARY"
       - name: Pin on Filebase
-        if: env.FILEBASE_KEY != '' && env.FILEBASE_SECRET != '' && env.FILEBASE_BUCKET != ''
+        if: env.HAS_FILEBASE == 'true'
         env:
           CID: ${{ steps.car.outputs.cid }}
+          FILEBASE_BUCKET: ${{ secrets.FILEBASE_BUCKET }}
           AWS_ACCESS_KEY_ID: ${{ secrets.FILEBASE_KEY }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.FILEBASE_SECRET }}
           AWS_DEFAULT_REGION: us-east-1
@@ -98,9 +99,11 @@ jobs:
           done
           echo "- Pinned on Filebase as \`$key\`: https://ipfs.filebase.io/ipfs/$CID/" >> "$GITHUB_STEP_SUMMARY"
       - name: Point DNSLink at the new CID
-        if: env.FILEBASE_KEY != '' && env.CF_DNS_TOKEN != '' && env.CF_ZONE_ID != ''
+        if: env.HAS_FILEBASE == 'true' && env.HAS_DNS == 'true'
         env:
           CID: ${{ steps.car.outputs.cid }}
+          CF_DNS_TOKEN: ${{ secrets.CF_DNS_TOKEN }}
+          CF_ZONE_ID: ${{ secrets.CF_ZONE_ID }}
         run: |
           api="https://api.cloudflare.com/client/v4/zones/$CF_ZONE_ID/dns_records"
           cf() { curl -fsS -H "Authorization: Bearer $CF_DNS_TOKEN" -H "Content-Type: application/json" "$@"; }
@@ -116,7 +119,7 @@ jobs:
             echo "- DNSLink: \`ipns://$domain\` · https://inbrowser.link/ipns/$domain/ · https://ipfs.filebase.io/ipns/$domain/" >> "$GITHUB_STEP_SUMMARY"
           done
       - name: Warm the Filebase gateway (slow on files it has not served yet)
-        if: env.FILEBASE_KEY != '' && env.FILEBASE_BUCKET != ''
+        if: env.HAS_FILEBASE == 'true'
         continue-on-error: true
         timeout-minutes: 15
         env:

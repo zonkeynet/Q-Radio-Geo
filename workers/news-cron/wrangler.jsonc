@@ -1,0 +1,22 @@
+{
+  // Dispatches .github/workflows/news.yml every 10 minutes (README.md). One outgoing request per run, no storage.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "qp1ng-news-cron",
+  "main": "src/worker.js",
+  "workers_dev": false,
+  "preview_urls": false,
+  "compatibility_date": "2026-04-08",
+  "triggers": {
+    "crons": ["*/10 * * * *"]
+  },
+  "observability": {
+    "enabled": false,
+    "logs": { "enabled": false }
+  },
+  "vars": {
+    "REPO": "zonkeynet/Q-Radio-Geo",
+    "WORKFLOW": "news.yml",
+    "REF": "main"
+  }
+  // Secret, never here: GITHUB_DISPATCH_TOKEN (npx wrangler secret put GITHUB_DISPATCH_TOKEN).
+}

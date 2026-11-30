@@ -1,0 +1,11 @@
+# The workflows' actions are pinned to full commit SHAs (a moved tag cannot change what runs); Dependabot proposes the
+# updates, as pull requests with the new SHA and its version beside it.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ['*']

@@ -1,9 +1,13 @@
 # Rebuilds the NEWS layer's headlines every 10 minutes and publishes them as news.json on the news-data branch,
 # which the page reads from raw.githubusercontent.com. The branch holds one commit, replaced on every run, so the
 # repository does not grow; main and the GitHub Pages site are not touched.
-# GitHub delays and drops scheduled runs: in November 2026 they came 3 to 8 hours apart, not every 10 minutes. The
-# file carries generated_at and stale_after, and the page shows its true age; Run workflow (workflow_dispatch) rebuilds
-# it at once.
+# GitHub delays and drops scheduled runs: in November 2026 they came 3 to 8 hours apart, not every 10 minutes. A
+# Cloudflare cron (workers/news-cron) dispatches this workflow every 10 minutes instead (workflow_dispatch runs at once);
+# the schedule stays as the fallback. The file carries generated_at and stale_after, and the page shows its true age.
+#
+# Before publishing: the placing rules' tests, then the file's own check (scripts/check_news.mjs: a broken run leaves
+# the last good file in place), then its signature when the NEWS_SIGNING_KEY secret is set (scripts/sign_news.mjs:
+# news.json.sig.json beside it, the news role's key, which Q-P1NG checks as it checks its catalogs).
 name: News headlines
 
 on:
@@ -11,8 +15,7 @@ on:
     - cron: '*/10 * * * *'
   workflow_dispatch:
 
-permissions:
-  contents: write
+permissions: {}
 
 concurrency:
   group: news-headlines
@@ -22,21 +25,29 @@ jobs:
   headlines:
     runs-on: ubuntu-latest
     timeout-minutes: 8
+    permissions:
+      contents: write             # the news-data branch, pushed with the job's own token
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           sparse-checkout: |
             scripts
             tests/news
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
       # The placing and topic rules (scripts/news_place.mjs) on the headlines they once got wrong: none published if broken.
-      - name: Check the placing rules
-        run: node --test tests/news/place.test.mjs
+      - name: Check the placing and signing rules
+        run: node --test tests/news/place.test.mjs tests/news/sign.test.mjs
       - name: Build the headlines
         run: node scripts/build_news.mjs --out out/news.json
+      - name: Check the file before it replaces the published one
+        run: node scripts/check_news.mjs out/news.json
+      - name: Sign it
+        env:
+          NEWS_SIGNING_KEY: ${{ secrets.NEWS_SIGNING_KEY }}
+        run: node scripts/sign_news.mjs --in out/news.json --out out/news.json.sig.json
       - name: Publish to the news-data branch
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -44,5 +55,6 @@ jobs:
           cd out
           git init -q -b news-data
           git add news.json
+          if [ -f news.json.sig.json ]; then git add news.json.sig.json; fi
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -q -m "Headlines $(date -u +%Y-%m-%dT%H:%MZ)"
           git push -q -f "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" news-data
