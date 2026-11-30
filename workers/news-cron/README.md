@@ -43,15 +43,21 @@ Why 15 minutes: the same freshness for headlines that change over hours, a third
 The workflow signs `news.json` when the `NEWS_SIGNING_KEY` secret is set (`scripts/sign_news.mjs`). The key is the
 news role's own: it is not the AI catalog key.
 
-1. The key was created with Q-P1NG's tool, outside any repository: `%USERPROFILE%\.qp1ng-keys\news-1.json`.
-   - Key id: `3804659c3146f5b808bc8ab8b1c0202ec8218ed29c252df34ab884c12daa7f66`
-   - Public key: `bf07b61bc455e7c6e84ef77893f9af43717cde30b747a4934e0ebd046d738a65`
+1. The key was created with Q-P1NG's tool, outside any repository: `%USERPROFILE%\.qp1ng-keys\news-2.json`.
+   - Key id: `1dca7a8d71eedae4ceb35ed5c7015a79a62057b8dd1a88094e1e758d958ce67a`
+   - Public key: `0a4aa52fbeb0554f491fe428503d687233b34000f20f681d8bce9936227e9779`
 
-   A new one, if it is ever needed: `python tools/catalog/catalog_trust.py keygen --out %USERPROFILE%\.qp1ng-keys\news-2.json`.
-2. Store it as the repository's `NEWS_SIGNING_KEY` secret:
-   - on github.com, open zonkeynet/Q-Radio-Geo → Settings → Secrets and variables → Actions → New repository secret;
-   - name: `NEWS_SIGNING_KEY`;
-   - value: the file's whole JSON (open it in Notepad, select all, copy).
+   news-1 (key id 3804659c…a7f66) was deleted on 2026-11-30 unused: its private key had been pasted into a chat. A
+   key file is only ever read by a program (set_actions_secret.py below), never copied by hand anywhere.
+
+   A new one, if it is ever needed: `python tools/catalog/catalog_trust.py keygen --out %USERPROFILE%\.qp1ng-keys\news-3.json`.
+2. Store it as the repository's `NEWS_SIGNING_KEY` secret with `scripts/set_actions_secret.py`. It reads the file,
+   seals it with the repository's public key and sends it through the API. The token, typed at its hidden prompt, is
+   a fine-grained one for this repository with "Secrets: Read and write" only, deleted afterwards:
+
+   ```
+   python scripts\set_actions_secret.py --repo zonkeynet/Q-Radio-Geo --name NEWS_SIGNING_KEY --file %USERPROFILE%\.qp1ng-keys\news-2.json
+   ```
 3. Give the public key and the key id above to Q-P1NG's trust root (the news role), so that the app checks the
    signature.
 
