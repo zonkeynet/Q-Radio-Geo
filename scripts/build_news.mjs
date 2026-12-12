@@ -27,6 +27,18 @@ const STALE_AFTER_H = 2;
 // [name, feed URL, language, home country]. Public feeds offered for readers; only headlines, summaries and links
 // are used. A national outlet's headline that names no place is put on its home country, and says so.
 const FEEDS = [
+    ["tagesschau","https://www.tagesschau.de/xml/rss2","de","DE"],
+    ["Deutschlandfunk","https://www.deutschlandfunk.de/nachrichten-100.rss","de","DE"],
+    ["netzpolitik.org","https://netzpolitik.org/feed/","de","DE"],
+    ["CORRECTIV","https://correctiv.org/feed/","de","DE"],
+    ["Reporterre","https://reporterre.net/spip.php?page=backend","fr","FR"],
+    ["France 24 Français","https://www.france24.com/fr/rss","fr","FR"],
+    ["RTÉ News","https://www.rte.ie/news/rss/news-headlines.xml","en","IE"],
+    ["The Journal","https://www.thejournal.ie/feed/","en","IE"],
+    ["Swissinfo","https://www.swissinfo.ch/eng/rss","en","CH"],
+    ["The Kyiv Independent","https://kyivindependent.com/rss/","en","UA"],
+    ["ERR News","https://news.err.ee/rss","en","EE"],
+    ["Voxeurop","https://voxeurop.eu/en/feed/","en"],
     ["Il Post","https://www.ilpost.it/feed/","it","IT"],
     ["ANSA Italia","https://www.ansa.it/sito/notizie/topnews/topnews_rss.xml","it","IT"],
     ["elDiario.es","https://www.eldiario.es/rss/","es","ES"],
