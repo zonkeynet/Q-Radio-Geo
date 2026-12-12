@@ -39,3 +39,16 @@ jobs:
         run: |
           node -e 'const n=require("./out/news.json"); for(const f of n.feeds) console.log(f.name, f.error || f.n);'
           git status --short
+      - name: Rebuild radio catalog in isolated directory
+        run: |
+          mkdir -p out/radio
+          node scripts/build_catalog.mjs --refresh-radio true --out out/radio
+          node --input-type=module -e 'import {readFileSync} from "node:fs"; import {expandStations} from "./js/catalog.mjs"; const read=p=>JSON.parse(readFileSync(p,"utf8")); const old=expandStations(read("data/stations.json")), next=expandStations(read("out/radio/stations.json")); if(!next || next.length<30000) throw Error("Incomplete radio catalog"); const ids=new Set(next.map(s=>s.id)); console.log("Old:",old.length,"New:",next.length,"Missing previous IDs:",old.filter(s=>!ids.has(s.id)).length); console.log("Mitology:",next.filter(s=>/mitology/i.test(s.title)));'
+      - name: Rebuild and test release candidate
+        run: |
+          cp out/radio/{stations,places,countries,summary}.json data/
+          cp out/tv.json data/tv.json
+          python3 scripts/build_db.py
+          node scripts/build_sw.mjs
+          node --test scripts/test_stations.mjs scripts/test_directory.mjs scripts/test_sw.mjs scripts/test_size_budget.mjs scripts/test_native_app.mjs
+          git status --short
