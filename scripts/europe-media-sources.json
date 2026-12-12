@@ -1,0 +1,1349 @@
+{
+  "schema_version": 1,
+  "review_date": "2026-12-12",
+  "notice": "Discovery candidates only, not verified live, not proof of permission, independence or safety. No automatic publication. Radio Browser metadata is separate from rights in streams. Verify channel ids, operators, host ownership, availability, editorial ownership and reuse before release.",
+  "countries": [
+    "AD",
+    "AL",
+    "AT",
+    "BA",
+    "BE",
+    "BG",
+    "CH",
+    "CY",
+    "CZ",
+    "DE",
+    "DK",
+    "EE",
+    "ES",
+    "FI",
+    "FR",
+    "GB",
+    "GR",
+    "HR",
+    "HU",
+    "IE",
+    "IS",
+    "IT",
+    "LI",
+    "LT",
+    "LU",
+    "LV",
+    "MC",
+    "MD",
+    "ME",
+    "MK",
+    "MT",
+    "NL",
+    "NO",
+    "PL",
+    "PT",
+    "RO",
+    "RS",
+    "SE",
+    "SI",
+    "SK",
+    "SM",
+    "UA",
+    "VA",
+    "XK",
+    "BY"
+  ],
+  "radio_provider": "https://www.radio-browser.info/",
+  "radio_priority": [
+    {
+      "cc": "IT",
+      "name": "Radio Mitology 70-80",
+      "website": "https://mitology.it/diretta-radio/",
+      "status": "candidate"
+    },
+    {
+      "cc": "IT",
+      "name": "Radio Stop",
+      "website": "https://www.radiostop.it/",
+      "status": "candidate"
+    },
+    {
+      "cc": "IT",
+      "name": "Controradio",
+      "website": "https://www.controradio.it/",
+      "status": "candidate"
+    },
+    {
+      "cc": "IT",
+      "name": "Radio Toscana",
+      "website": "https://www.radiotoscana.it/",
+      "status": "candidate"
+    },
+    {
+      "cc": "IT",
+      "name": "Radio Onda Rossa",
+      "website": "https://www.ondarossa.info/",
+      "status": "candidate"
+    },
+    {
+      "cc": "IT",
+      "name": "Radio Popolare",
+      "website": "https://www.radiopopolare.it/",
+      "status": "candidate"
+    },
+    {
+      "cc": "IT",
+      "name": "Radio Città Fujiko",
+      "website": "https://www.radiocittafujiko.it/",
+      "status": "candidate"
+    },
+    {
+      "cc": "IT",
+      "name": "Punto Radio",
+      "website": "https://www.puntoradio.fm/",
+      "status": "candidate"
+    },
+    {
+      "cc": "IT",
+      "name": "Radio Lady",
+      "website": "https://www.radiolady.it/",
+      "status": "candidate"
+    },
+    {
+      "cc": "IT",
+      "name": "Radio Bruno",
+      "website": "https://www.radiobruno.it/",
+      "status": "candidate"
+    },
+    {
+      "cc": "ES",
+      "name": "RNE Radio 3",
+      "website": "https://www.rtve.es/radio/radio3/",
+      "status": "candidate"
+    },
+    {
+      "cc": "ES",
+      "name": "RNE Radio 5",
+      "website": "https://www.rtve.es/radio/radio5/",
+      "status": "candidate"
+    },
+    {
+      "cc": "ES",
+      "name": "Radio Klara",
+      "website": "https://www.radioklara.org/",
+      "status": "candidate"
+    },
+    {
+      "cc": "ES",
+      "name": "Radio Almaina",
+      "website": "https://radioalmaina.org/",
+      "status": "candidate"
+    },
+    {
+      "cc": "ES",
+      "name": "Radio Vallekas",
+      "website": "https://www.radiovallekas.org/",
+      "status": "candidate"
+    },
+    {
+      "cc": "ES",
+      "name": "Radio Euskadi",
+      "website": "https://www.eitb.eus/",
+      "status": "candidate"
+    },
+    {
+      "cc": "ES",
+      "name": "Catalunya Ràdio",
+      "website": "https://www.3cat.cat/",
+      "status": "candidate"
+    },
+    {
+      "cc": "ES",
+      "name": "Onda Cero",
+      "website": "https://www.ondacero.es/",
+      "status": "candidate"
+    },
+    {
+      "cc": "DE",
+      "name": "Deutschlandfunk",
+      "website": "https://www.deutschlandfunk.de/",
+      "status": "candidate"
+    },
+    {
+      "cc": "DE",
+      "name": "Deutschlandfunk Kultur",
+      "website": "https://www.deutschlandfunkkultur.de/",
+      "status": "candidate"
+    },
+    {
+      "cc": "DE",
+      "name": "ByteFM",
+      "website": "https://www.byte.fm/",
+      "status": "candidate"
+    },
+    {
+      "cc": "DE",
+      "name": "Radio Dreyeckland",
+      "website": "https://rdl.de/",
+      "status": "candidate"
+    },
+    {
+      "cc": "DE",
+      "name": "Radio Corax",
+      "website": "https://radiocorax.de/",
+      "status": "candidate"
+    },
+    {
+      "cc": "DE",
+      "name": "Freies Sender Kombinat",
+      "website": "https://www.fsk-hh.org/",
+      "status": "candidate"
+    },
+    {
+      "cc": "DE",
+      "name": "Radio Z",
+      "website": "https://www.radio-z.net/",
+      "status": "candidate"
+    },
+    {
+      "cc": "DE",
+      "name": "Radio Blau",
+      "website": "https://www.radioblau.de/",
+      "status": "candidate"
+    },
+    {
+      "cc": "FR",
+      "name": "Radio France",
+      "website": "https://www.radiofrance.fr/",
+      "status": "candidate"
+    },
+    {
+      "cc": "FR",
+      "name": "RFI",
+      "website": "https://www.rfi.fr/",
+      "status": "candidate"
+    },
+    {
+      "cc": "FR",
+      "name": "Radio Canut",
+      "website": "https://radiocanut.org/",
+      "status": "candidate"
+    },
+    {
+      "cc": "FR",
+      "name": "Radio Grenouille",
+      "website": "https://www.radiogrenouille.com/",
+      "status": "candidate"
+    },
+    {
+      "cc": "FR",
+      "name": "FIP",
+      "website": "https://www.radiofrance.fr/fip",
+      "status": "candidate"
+    },
+    {
+      "cc": "PT",
+      "name": "Antena 1",
+      "website": "https://www.rtp.pt/antena1/",
+      "status": "candidate"
+    },
+    {
+      "cc": "PT",
+      "name": "Antena 3",
+      "website": "https://www.rtp.pt/antena3/",
+      "status": "candidate"
+    },
+    {
+      "cc": "PT",
+      "name": "Rádio Universidade de Coimbra",
+      "website": "https://www.ruc.pt/",
+      "status": "candidate"
+    },
+    {
+      "cc": "PT",
+      "name": "Rádio Zero",
+      "website": "https://www.radiozero.pt/",
+      "status": "candidate"
+    },
+    {
+      "cc": "GB",
+      "name": "BBC Radio",
+      "website": "https://www.bbc.co.uk/sounds",
+      "status": "candidate"
+    },
+    {
+      "cc": "GB",
+      "name": "Resonance FM",
+      "website": "https://www.resonancefm.com/",
+      "status": "candidate"
+    },
+    {
+      "cc": "GB",
+      "name": "NTS",
+      "website": "https://www.nts.live/",
+      "status": "candidate"
+    },
+    {
+      "cc": "IE",
+      "name": "RTÉ Radio",
+      "website": "https://www.rte.ie/radio/",
+      "status": "candidate"
+    },
+    {
+      "cc": "IE",
+      "name": "Dublin City FM",
+      "website": "https://www.dublincityfm.ie/",
+      "status": "candidate"
+    },
+    {
+      "cc": "NL",
+      "name": "NPO Radio 1",
+      "website": "https://www.nporadio1.nl/",
+      "status": "candidate"
+    },
+    {
+      "cc": "NL",
+      "name": "Concertzender",
+      "website": "https://www.concertzender.nl/",
+      "status": "candidate"
+    },
+    {
+      "cc": "BE",
+      "name": "RTBF",
+      "website": "https://www.rtbf.be/",
+      "status": "candidate"
+    },
+    {
+      "cc": "BE",
+      "name": "VRT",
+      "website": "https://www.vrt.be/",
+      "status": "candidate"
+    },
+    {
+      "cc": "AT",
+      "name": "ORF Radio",
+      "website": "https://sound.orf.at/",
+      "status": "candidate"
+    },
+    {
+      "cc": "AT",
+      "name": "Radio Orange",
+      "website": "https://o94.at/",
+      "status": "candidate"
+    },
+    {
+      "cc": "CH",
+      "name": "SRF Radio",
+      "website": "https://www.srf.ch/",
+      "status": "candidate"
+    },
+    {
+      "cc": "CH",
+      "name": "Radio LoRa",
+      "website": "https://www.lora.ch/",
+      "status": "candidate"
+    },
+    {
+      "cc": "PL",
+      "name": "Polskie Radio",
+      "website": "https://www.polskieradio.pl/",
+      "status": "candidate"
+    },
+    {
+      "cc": "PL",
+      "name": "Radio 357",
+      "website": "https://radio357.pl/",
+      "status": "candidate"
+    },
+    {
+      "cc": "CZ",
+      "name": "Český rozhlas",
+      "website": "https://www.rozhlas.cz/",
+      "status": "candidate"
+    },
+    {
+      "cc": "GR",
+      "name": "ERT Radio",
+      "website": "https://www.ert.gr/",
+      "status": "candidate"
+    },
+    {
+      "cc": "UA",
+      "name": "Ukrainian Radio",
+      "website": "https://ukr.radio/",
+      "status": "candidate"
+    },
+    {
+      "cc": "FI",
+      "name": "Yle Radio",
+      "website": "https://yle.fi/",
+      "status": "candidate"
+    },
+    {
+      "cc": "SE",
+      "name": "Sveriges Radio",
+      "website": "https://sverigesradio.se/",
+      "status": "candidate"
+    },
+    {
+      "cc": "NO",
+      "name": "NRK Radio",
+      "website": "https://radio.nrk.no/",
+      "status": "candidate"
+    },
+    {
+      "cc": "DK",
+      "name": "DR Lyd",
+      "website": "https://www.dr.dk/lyd",
+      "status": "candidate"
+    }
+  ],
+  "radio_manual": [
+    {
+      "cc": "IT",
+      "name": "Radio Mitology 70-80",
+      "city": "Firenze",
+      "website": "https://mitology.it/",
+      "official_listen": "https://mitology.it/diretta-radio/",
+      "candidate_url": "https://stream9.xdevel.com/audio2s977583-3054/stream/icecast.audio",
+      "status": "pending_owner_endpoint_and_playback_verification"
+    }
+  ],
+  "tv": [
+    {
+      "channel": "RaiNews24.it",
+      "name": "Rai News 24",
+      "lang": "it",
+      "cc": "IT",
+      "owner": "Italian public broadcaster",
+      "website": "https://www.raiplay.it/dirette/rainews24",
+      "hosts": [
+        "rai.it",
+        "raiplay.it"
+      ],
+      "status": "candidate"
+    },
+    {
+      "channel": "Rai3.it",
+      "name": "Rai 3",
+      "lang": "it",
+      "cc": "IT",
+      "owner": "Italian public broadcaster",
+      "website": "https://www.raiplay.it/dirette/rai3",
+      "hosts": [
+        "rai.it",
+        "raiplay.it"
+      ],
+      "status": "candidate"
+    },
+    {
+      "channel": "La7.it",
+      "name": "La7",
+      "lang": "it",
+      "cc": "IT",
+      "owner": "private broadcaster",
+      "website": "https://www.la7.it/",
+      "hosts": [
+        "la7.it"
+      ],
+      "status": "candidate"
+    },
+    {
+      "channel": "24Horas.es",
+      "name": "Canal 24 Horas",
+      "lang": "es",
+      "cc": "ES",
+      "owner": "Spanish public broadcaster",
+      "website": "https://www.rtve.es/play/videos/directo/24h/",
+      "hosts": [
+        "rtve.es"
+      ],
+      "status": "candidate"
+    },
+    {
+      "channel": "3CatInfo.es",
+      "name": "3CatInfo",
+      "lang": "ca",
+      "cc": "ES",
+      "owner": "Catalan public broadcaster",
+      "website": "https://www.3cat.cat/",
+      "hosts": [
+        "3cat.cat",
+        "ccma.cat"
+      ],
+      "status": "candidate"
+    },
+    {
+      "channel": "CanalSur.es",
+      "name": "Canal Sur",
+      "lang": "es",
+      "cc": "ES",
+      "owner": "Andalusian public broadcaster",
+      "website": "https://www.canalsur.es/",
+      "hosts": [
+        "canalsur.es"
+      ],
+      "status": "candidate"
+    },
+    {
+      "channel": "Phoenix.de",
+      "name": "phoenix",
+      "lang": "de",
+      "cc": "DE",
+      "owner": "German public broadcasters ARD and ZDF",
+      "website": "https://www.phoenix.de/",
+      "hosts": [
+        "phoenix.de",
+        "ard.de",
+        "zdf.de"
+      ],
+      "status": "candidate"
+    },
+    {
+      "channel": "DasErste.de",
+      "name": "Das Erste",
+      "lang": "de",
+      "cc": "DE",
+      "owner": "German public broadcaster ARD",
+      "website": "https://www.daserste.de/",
+      "hosts": [
+        "daserste.de",
+        "ard.de",
+        "ardmediathek.de"
+      ],
+      "status": "candidate"
+    },
+    {
+      "channel": "ZDF.de",
+      "name": "ZDF",
+      "lang": "de",
+      "cc": "DE",
+      "owner": "German public broadcaster",
+      "website": "https://www.zdf.de/",
+      "hosts": [
+        "zdf.de"
+      ],
+      "status": "candidate"
+    },
+    {
+      "channel": "Franceinfo.fr",
+      "name": "franceinfo",
+      "lang": "fr",
+      "cc": "FR",
+      "owner": "French public broadcaster",
+      "website": "https://www.franceinfo.fr/",
+      "hosts": [
+        "franceinfo.fr",
+        "france.tv"
+      ],
+      "status": "candidate"
+    },
+    {
+      "channel": "LCP.fr",
+      "name": "LCP",
+      "lang": "fr",
+      "cc": "FR",
+      "owner": "French parliamentary broadcaster",
+      "website": "https://lcp.fr/",
+      "hosts": [
+        "lcp.fr"
+      ],
+      "status": "candidate"
+    },
+    {
+      "channel": "PublicSenat.fr",
+      "name": "Public Sénat",
+      "lang": "fr",
+      "cc": "FR",
+      "owner": "French parliamentary broadcaster",
+      "website": "https://www.publicsenat.fr/",
+      "hosts": [
+        "publicsenat.fr"
+      ],
+      "status": "candidate"
+    },
+    {
+      "channel": "RTP3.pt",
+      "name": "RTP3",
+      "lang": "pt",
+      "cc": "PT",
+      "owner": "Portuguese public broadcaster",
+      "website": "https://www.rtp.pt/play/direto",
+      "hosts": [
+        "rtp.pt"
+      ],
+      "status": "candidate"
+    },
+    {
+      "channel": "RTP1.pt",
+      "name": "RTP1",
+      "lang": "pt",
+      "cc": "PT",
+      "owner": "Portuguese public broadcaster",
+      "website": "https://www.rtp.pt/play/direto",
+      "hosts": [
+        "rtp.pt"
+      ],
+      "status": "candidate"
+    },
+    {
+      "channel": "NOSJournaal.nl",
+      "name": "NOS Journaal",
+      "lang": "nl",
+      "cc": "NL",
+      "owner": "Dutch public news provider",
+      "website": "https://nos.nl/",
+      "hosts": [
+        "nos.nl",
+        "npo.nl"
+      ],
+      "status": "candidate"
+    },
+    {
+      "channel": "ORF2.at",
+      "name": "ORF 2",
+      "lang": "de",
+      "cc": "AT",
+      "owner": "Austrian public broadcaster",
+      "website": "https://on.orf.at/",
+      "hosts": [
+        "orf.at"
+      ],
+      "status": "candidate"
+    },
+    {
+      "channel": "SRFinfo.ch",
+      "name": "SRF info",
+      "lang": "de",
+      "cc": "CH",
+      "owner": "Swiss public broadcaster",
+      "website": "https://www.srf.ch/",
+      "hosts": [
+        "srf.ch",
+        "srgssr.ch"
+      ],
+      "status": "candidate"
+    },
+    {
+      "channel": "RTENews.ie",
+      "name": "RTÉ News",
+      "lang": "en",
+      "cc": "IE",
+      "owner": "Irish public broadcaster",
+      "website": "https://www.rte.ie/news/",
+      "hosts": [
+        "rte.ie"
+      ],
+      "status": "candidate"
+    },
+    {
+      "channel": "TVPInfo.pl",
+      "name": "TVP Info",
+      "lang": "pl",
+      "cc": "PL",
+      "owner": "Polish public broadcaster",
+      "website": "https://www.tvp.info/",
+      "hosts": [
+        "tvp.info",
+        "tvp.pl"
+      ],
+      "status": "candidate"
+    },
+    {
+      "channel": "CT24.cz",
+      "name": "ČT24",
+      "lang": "cs",
+      "cc": "CZ",
+      "owner": "Czech public broadcaster",
+      "website": "https://ct24.ceskatelevize.cz/",
+      "hosts": [
+        "ceskatelevize.cz"
+      ],
+      "status": "candidate"
+    },
+    {
+      "channel": "ERTNews.gr",
+      "name": "ERT News",
+      "lang": "el",
+      "cc": "GR",
+      "owner": "Greek public broadcaster",
+      "website": "https://www.ertnews.gr/",
+      "hosts": [
+        "ert.gr",
+        "ertnews.gr"
+      ],
+      "status": "candidate"
+    },
+    {
+      "channel": "HRT4.hr",
+      "name": "HRT 4",
+      "lang": "hr",
+      "cc": "HR",
+      "owner": "Croatian public broadcaster",
+      "website": "https://www.hrt.hr/",
+      "hosts": [
+        "hrt.hr"
+      ],
+      "status": "candidate"
+    },
+    {
+      "channel": "TVRInfo.ro",
+      "name": "TVR Info",
+      "lang": "ro",
+      "cc": "RO",
+      "owner": "Romanian public broadcaster",
+      "website": "https://www.tvr.ro/",
+      "hosts": [
+        "tvr.ro"
+      ],
+      "status": "candidate"
+    },
+    {
+      "channel": "SuspilneNews.ua",
+      "name": "Suspilne News",
+      "lang": "uk",
+      "cc": "UA",
+      "owner": "Ukrainian public broadcaster",
+      "website": "https://suspilne.media/",
+      "hosts": [
+        "suspilne.media",
+        "suspilne.tv"
+      ],
+      "status": "candidate"
+    },
+    {
+      "channel": "YleTV1.fi",
+      "name": "Yle TV1",
+      "lang": "fi",
+      "cc": "FI",
+      "owner": "Finnish public broadcaster",
+      "website": "https://yle.fi/",
+      "hosts": [
+        "yle.fi"
+      ],
+      "status": "candidate"
+    },
+    {
+      "channel": "SVT1.se",
+      "name": "SVT1",
+      "lang": "sv",
+      "cc": "SE",
+      "owner": "Swedish public broadcaster",
+      "website": "https://www.svtplay.se/",
+      "hosts": [
+        "svt.se",
+        "svtplay.se"
+      ],
+      "status": "candidate"
+    },
+    {
+      "channel": "NRK1.no",
+      "name": "NRK1",
+      "lang": "no",
+      "cc": "NO",
+      "owner": "Norwegian public broadcaster",
+      "website": "https://tv.nrk.no/",
+      "hosts": [
+        "nrk.no"
+      ],
+      "status": "candidate"
+    },
+    {
+      "channel": "DR1.dk",
+      "name": "DR1",
+      "lang": "da",
+      "cc": "DK",
+      "owner": "Danish public broadcaster",
+      "website": "https://www.dr.dk/drtv/",
+      "hosts": [
+        "dr.dk"
+      ],
+      "status": "candidate"
+    },
+    {
+      "channel": "LRTTelevizija.lt",
+      "name": "LRT Televizija",
+      "lang": "lt",
+      "cc": "LT",
+      "owner": "Lithuanian public broadcaster",
+      "website": "https://www.lrt.lt/",
+      "hosts": [
+        "lrt.lt"
+      ],
+      "status": "candidate"
+    },
+    {
+      "channel": "ETV.ee",
+      "name": "ETV",
+      "lang": "et",
+      "cc": "EE",
+      "owner": "Estonian public broadcaster",
+      "website": "https://www.err.ee/",
+      "hosts": [
+        "err.ee"
+      ],
+      "status": "candidate"
+    },
+    {
+      "channel": "LTV1.lv",
+      "name": "LTV1",
+      "lang": "lv",
+      "cc": "LV",
+      "owner": "Latvian public broadcaster",
+      "website": "https://www.lsm.lv/",
+      "hosts": [
+        "lsm.lv",
+        "ltv.lv"
+      ],
+      "status": "candidate"
+    },
+    {
+      "channel": "BBCNews.uk",
+      "name": "BBC News",
+      "lang": "en",
+      "cc": "GB",
+      "owner": "British public broadcaster",
+      "website": "https://www.bbc.com/news",
+      "hosts": [
+        "bbc.co.uk",
+        "bbc.com"
+      ],
+      "status": "candidate"
+    },
+    {
+      "channel": "SkyNews.uk",
+      "name": "Sky News",
+      "lang": "en",
+      "cc": "GB",
+      "owner": "private broadcaster",
+      "website": "https://news.sky.com/",
+      "hosts": [
+        "sky.com"
+      ],
+      "status": "candidate"
+    }
+  ],
+  "news": [
+    {
+      "cc": "IT",
+      "name": "IrpiMedia",
+      "website": "https://irpimedia.irpi.eu/",
+      "type": "investigative non-profit",
+      "mode": "link_only",
+      "review": "pending"
+    },
+    {
+      "cc": "IT",
+      "name": "ANSA",
+      "website": "https://www.ansa.it/",
+      "type": "news agency",
+      "mode": "link_only",
+      "review": "pending",
+      "policy_url": "https://www.ansa.it/sito/static/ansa_rss.html",
+      "rights": "restricted"
+    },
+    {
+      "cc": "IT",
+      "name": "Il Post",
+      "website": "https://www.ilpost.it/",
+      "type": "general news",
+      "mode": "link_only",
+      "review": "pending"
+    },
+    {
+      "cc": "IT",
+      "name": "Altreconomia",
+      "website": "https://altreconomia.it/",
+      "type": "independent specialist",
+      "mode": "link_only",
+      "review": "pending"
+    },
+    {
+      "cc": "IT",
+      "name": "Valigia Blu",
+      "website": "https://www.valigiablu.it/",
+      "type": "independent journalism",
+      "mode": "link_only",
+      "review": "pending"
+    },
+    {
+      "cc": "IT",
+      "name": "Osservatorio Balcani e Caucaso Transeuropa",
+      "website": "https://www.balcanicaucaso.org/",
+      "type": "regional specialist",
+      "mode": "link_only",
+      "review": "pending"
+    },
+    {
+      "cc": "ES",
+      "name": "elDiario.es",
+      "website": "https://www.eldiario.es/",
+      "type": "reader-supported news",
+      "mode": "link_only",
+      "review": "pending"
+    },
+    {
+      "cc": "ES",
+      "name": "El Salto",
+      "website": "https://www.elsaltodiario.com/",
+      "type": "cooperative media",
+      "mode": "link_only",
+      "review": "pending"
+    },
+    {
+      "cc": "ES",
+      "name": "Maldita.es",
+      "website": "https://maldita.es/",
+      "type": "fact checking",
+      "mode": "link_only",
+      "review": "pending"
+    },
+    {
+      "cc": "ES",
+      "name": "Civio",
+      "website": "https://civio.es/",
+      "type": "public-interest data journalism",
+      "mode": "link_only",
+      "review": "pending"
+    },
+    {
+      "cc": "DE",
+      "name": "CORRECTIV",
+      "website": "https://correctiv.org/",
+      "type": "investigative non-profit",
+      "mode": "link_only",
+      "review": "pending"
+    },
+    {
+      "cc": "DE",
+      "name": "netzpolitik.org",
+      "website": "https://netzpolitik.org/",
+      "type": "digital rights journalism",
+      "mode": "link_only",
+      "review": "pending"
+    },
+    {
+      "cc": "DE",
+      "name": "Tagesschau",
+      "website": "https://www.tagesschau.de/",
+      "type": "public service news",
+      "mode": "link_only",
+      "review": "pending",
+      "policy_url": "https://www.tagesschau.de/infoservices/rssfeeds",
+      "rights": "restricted"
+    },
+    {
+      "cc": "DE",
+      "name": "taz",
+      "website": "https://taz.de/",
+      "type": "cooperative newspaper",
+      "mode": "link_only",
+      "review": "pending"
+    },
+    {
+      "cc": "FR",
+      "name": "Mediapart",
+      "website": "https://www.mediapart.fr/",
+      "type": "investigative newsroom",
+      "mode": "link_only",
+      "review": "pending"
+    },
+    {
+      "cc": "FR",
+      "name": "Disclose",
+      "website": "https://disclose.ngo/",
+      "type": "investigative journalism",
+      "mode": "link_only",
+      "review": "pending"
+    },
+    {
+      "cc": "FR",
+      "name": "Reporterre",
+      "website": "https://reporterre.net/",
+      "type": "environment journalism",
+      "mode": "link_only",
+      "review": "pending"
+    },
+    {
+      "cc": "PT",
+      "name": "Fumaça",
+      "website": "https://fumaca.pt/",
+      "type": "investigative journalism",
+      "mode": "link_only",
+      "review": "pending"
+    },
+    {
+      "cc": "PT",
+      "name": "Público",
+      "website": "https://www.publico.pt/",
+      "type": "general news",
+      "mode": "link_only",
+      "review": "pending"
+    },
+    {
+      "cc": "GB",
+      "name": "The Bureau of Investigative Journalism",
+      "website": "https://www.thebureauinvestigates.com/",
+      "type": "investigative non-profit",
+      "mode": "link_only",
+      "review": "pending"
+    },
+    {
+      "cc": "GB",
+      "name": "openDemocracy",
+      "website": "https://www.opendemocracy.net/",
+      "type": "public-interest journalism",
+      "mode": "link_only",
+      "review": "pending"
+    },
+    {
+      "cc": "GB",
+      "name": "Full Fact",
+      "website": "https://fullfact.org/",
+      "type": "fact checking",
+      "mode": "link_only",
+      "review": "pending"
+    },
+    {
+      "cc": "IE",
+      "name": "The Journal",
+      "website": "https://www.thejournal.ie/",
+      "type": "general news",
+      "mode": "link_only",
+      "review": "pending"
+    },
+    {
+      "cc": "IE",
+      "name": "Noteworthy",
+      "website": "https://www.noteworthy.ie/",
+      "type": "investigative journalism",
+      "mode": "link_only",
+      "review": "pending"
+    },
+    {
+      "cc": "NL",
+      "name": "Follow the Money",
+      "website": "https://www.ftm.nl/",
+      "type": "investigative journalism",
+      "mode": "link_only",
+      "review": "pending"
+    },
+    {
+      "cc": "BE",
+      "name": "Apache",
+      "website": "https://apache.be/",
+      "type": "investigative journalism",
+      "mode": "link_only",
+      "review": "pending"
+    },
+    {
+      "cc": "AT",
+      "name": "DOSSIER",
+      "website": "https://www.dossier.at/",
+      "type": "investigative journalism",
+      "mode": "link_only",
+      "review": "pending"
+    },
+    {
+      "cc": "CH",
+      "name": "Republik",
+      "website": "https://www.republik.ch/",
+      "type": "reader-supported news",
+      "mode": "link_only",
+      "review": "pending"
+    },
+    {
+      "cc": "PL",
+      "name": "OKO.press",
+      "website": "https://oko.press/",
+      "type": "public-interest journalism",
+      "mode": "link_only",
+      "review": "pending"
+    },
+    {
+      "cc": "CZ",
+      "name": "Investigace.cz",
+      "website": "https://www.investigace.cz/",
+      "type": "investigative journalism",
+      "mode": "link_only",
+      "review": "pending"
+    },
+    {
+      "cc": "SK",
+      "name": "Investigatívne centrum Jána Kuciaka",
+      "website": "https://www.icjk.sk/",
+      "type": "investigative journalism",
+      "mode": "link_only",
+      "review": "pending"
+    },
+    {
+      "cc": "HU",
+      "name": "Direkt36",
+      "website": "https://www.direkt36.hu/",
+      "type": "investigative journalism",
+      "mode": "link_only",
+      "review": "pending"
+    },
+    {
+      "cc": "HU",
+      "name": "Telex",
+      "website": "https://telex.hu/",
+      "type": "reader-supported news",
+      "mode": "link_only",
+      "review": "pending"
+    },
+    {
+      "cc": "RO",
+      "name": "Recorder",
+      "website": "https://recorder.ro/",
+      "type": "investigative journalism",
+      "mode": "link_only",
+      "review": "pending"
+    },
+    {
+      "cc": "BG",
+      "name": "Bivol",
+      "website": "https://bivol.bg/",
+      "type": "investigative journalism",
+      "mode": "link_only",
+      "review": "pending"
+    },
+    {
+      "cc": "GR",
+      "name": "Solomon",
+      "website": "https://wearesolomon.com/",
+      "type": "investigative journalism",
+      "mode": "link_only",
+      "review": "pending"
+    },
+    {
+      "cc": "GR",
+      "name": "Reporters United",
+      "website": "https://www.reportersunited.gr/",
+      "type": "investigative journalism",
+      "mode": "link_only",
+      "review": "pending"
+    },
+    {
+      "cc": "HR",
+      "name": "Faktograf",
+      "website": "https://faktograf.hr/",
+      "type": "fact checking",
+      "mode": "link_only",
+      "review": "pending"
+    },
+    {
+      "cc": "SI",
+      "name": "Pod črto",
+      "website": "https://podcrto.si/",
+      "type": "investigative journalism",
+      "mode": "link_only",
+      "review": "pending"
+    },
+    {
+      "cc": "RS",
+      "name": "KRIK",
+      "website": "https://www.krik.rs/",
+      "type": "investigative journalism",
+      "mode": "link_only",
+      "review": "pending"
+    },
+    {
+      "cc": "BA",
+      "name": "CIN",
+      "website": "https://cin.ba/",
+      "type": "investigative journalism",
+      "mode": "link_only",
+      "review": "pending"
+    },
+    {
+      "cc": "ME",
+      "name": "CIN-CG",
+      "website": "https://www.cin-cg.me/",
+      "type": "investigative journalism",
+      "mode": "link_only",
+      "review": "pending"
+    },
+    {
+      "cc": "MK",
+      "name": "Prizma",
+      "website": "https://prizma.mk/",
+      "type": "investigative journalism",
+      "mode": "link_only",
+      "review": "pending"
+    },
+    {
+      "cc": "AL",
+      "name": "Reporter.al",
+      "website": "https://www.reporter.al/",
+      "type": "investigative journalism",
+      "mode": "link_only",
+      "review": "pending"
+    },
+    {
+      "cc": "XK",
+      "name": "KALLXO",
+      "website": "https://kallxo.com/",
+      "type": "public-interest journalism",
+      "mode": "link_only",
+      "review": "pending"
+    },
+    {
+      "cc": "UA",
+      "name": "The Kyiv Independent",
+      "website": "https://kyivindependent.com/",
+      "type": "independent newsroom",
+      "mode": "link_only",
+      "review": "pending"
+    },
+    {
+      "cc": "UA",
+      "name": "Slidstvo.Info",
+      "website": "https://www.slidstvo.info/",
+      "type": "investigative journalism",
+      "mode": "link_only",
+      "review": "pending"
+    },
+    {
+      "cc": "MD",
+      "name": "Ziarul de Gardă",
+      "website": "https://www.zdg.md/",
+      "type": "investigative journalism",
+      "mode": "link_only",
+      "review": "pending"
+    },
+    {
+      "cc": "LT",
+      "name": "Siena",
+      "website": "https://www.siena.lt/",
+      "type": "investigative journalism",
+      "mode": "link_only",
+      "review": "pending"
+    },
+    {
+      "cc": "LV",
+      "name": "Re:Baltica",
+      "website": "https://rebaltica.lv/",
+      "type": "investigative journalism",
+      "mode": "link_only",
+      "review": "pending"
+    },
+    {
+      "cc": "EE",
+      "name": "Delfi",
+      "website": "https://www.delfi.ee/",
+      "type": "general news",
+      "mode": "link_only",
+      "review": "pending"
+    },
+    {
+      "cc": "FI",
+      "name": "Yle",
+      "website": "https://yle.fi/",
+      "type": "public service news",
+      "mode": "link_only",
+      "review": "pending"
+    },
+    {
+      "cc": "SE",
+      "name": "SVT Nyheter",
+      "website": "https://www.svt.se/nyheter/",
+      "type": "public service news",
+      "mode": "link_only",
+      "review": "pending"
+    },
+    {
+      "cc": "NO",
+      "name": "NRK",
+      "website": "https://www.nrk.no/",
+      "type": "public service news",
+      "mode": "link_only",
+      "review": "pending"
+    },
+    {
+      "cc": "DK",
+      "name": "Danwatch",
+      "website": "https://danwatch.dk/",
+      "type": "investigative journalism",
+      "mode": "link_only",
+      "review": "pending"
+    },
+    {
+      "cc": "IS",
+      "name": "Heimildin",
+      "website": "https://heimildin.is/",
+      "type": "independent news",
+      "mode": "link_only",
+      "review": "pending"
+    },
+    {
+      "cc": "MT",
+      "name": "The Shift",
+      "website": "https://theshiftnews.com/",
+      "type": "investigative journalism",
+      "mode": "link_only",
+      "review": "pending"
+    },
+    {
+      "cc": "CY",
+      "name": "Cyprus Mail",
+      "website": "https://cyprus-mail.com/",
+      "type": "general news",
+      "mode": "link_only",
+      "review": "pending"
+    },
+    {
+      "cc": "BY",
+      "name": "Belsat",
+      "website": "https://belsat.eu/",
+      "type": "cross-border broadcaster",
+      "mode": "link_only",
+      "review": "pending"
+    },
+    {
+      "cc": "EU",
+      "name": "EDJNet",
+      "website": "https://www.europeandatajournalism.eu/",
+      "type": "data journalism",
+      "mode": "link_only",
+      "review": "pending",
+      "policy_url": "https://www.europeandatajournalism.eu/about/licence/",
+      "rights": "article-specific CC BY 4.0; partner credit and attribution required"
+    },
+    {
+      "cc": "EU",
+      "name": "Voxeurop",
+      "website": "https://voxeurop.eu/",
+      "type": "cooperative journalism",
+      "mode": "link_only",
+      "review": "pending",
+      "policy_url": "https://voxeurop.eu/en/editorial-policy/"
+    },
+    {
+      "cc": "EU",
+      "name": "EDRi",
+      "website": "https://edri.org/",
+      "type": "digital rights advocacy",
+      "mode": "link_only",
+      "review": "pending",
+      "policy_url": "https://edri.org/our-work/edrigramabout/",
+      "rights": "EDRi-gram CC BY 3.0 except where noted; general feed not covered"
+    },
+    {
+      "cc": "EU",
+      "name": "European Parliament",
+      "website": "https://www.europarl.europa.eu/",
+      "type": "institutional primary source",
+      "mode": "link_only",
+      "review": "pending",
+      "policy_url": "https://www.europarl.europa.eu/legal-notice/en/home",
+      "rights": "conditional reuse"
+    },
+    {
+      "cc": "EU",
+      "name": "Council of the EU",
+      "website": "https://www.consilium.europa.eu/",
+      "type": "institutional primary source",
+      "mode": "link_only",
+      "review": "pending",
+      "policy_url": "https://www.consilium.europa.eu/about-site/copyright/",
+      "rights": "conditional reuse"
+    }
+  ]
+}
