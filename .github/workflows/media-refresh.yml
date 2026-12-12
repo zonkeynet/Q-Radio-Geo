@@ -1,0 +1,41 @@
+name: Validate media refresh
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/build_catalog.mjs'
+      - 'scripts/build_tv.mjs'
+      - 'scripts/build_news.mjs'
+      - '.github/workflows/media-refresh.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 22
+      - name: Check existing catalog and generators
+        run: |
+          node --check scripts/build_catalog.mjs
+          node --check scripts/build_tv.mjs
+          node --check scripts/build_news.mjs
+          node --test scripts/test_stations.mjs scripts/test_directory.mjs
+          node --test tests/news/place.test.mjs tests/news/sign.test.mjs
+      - name: Validate RSS and TV candidates
+        run: |
+          mkdir -p out
+          node scripts/build_news.mjs --out out/news.json
+          node scripts/check_news.mjs out/news.json
+          node scripts/build_tv.mjs --out out/tv.json
+          node -e 'const a=require("./out/tv.json"); if (!a.channels.length) process.exit(1); console.log("Playable TV:",a.channels.length)'
+      - name: Report without publishing
+        run: |
+          node -e 'const n=require("./out/news.json"); for(const f of n.feeds) console.log(f.name, f.error || f.n);'
+          git status --short
