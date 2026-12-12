@@ -10,7 +10,7 @@
  * --positions: CSV of a previous catalog (id, title, city, country, latitude, longitude, ...) used to
  * place stations that have no coordinates of their own.
  */
-import { mkdirSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, existsSync, readFileSync, writeFileSync, statSync, unlinkSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { inflateRawSync } from 'node:zlib';
@@ -36,7 +36,12 @@ async function download(url, file) {
 }
 async function radioBrowserStations() {
     const path = join(CACHE, 'radio-browser-stations.json');
-    if (existsSync(path)) return JSON.parse(readFileSync(path, 'utf8'));
+    if (existsSync(path)) {
+        if (Date.now() - statSync(path).mtimeMs < 24 * 3600e3 && args['refresh-radio'] !== 'true') {
+            try { return JSON.parse(readFileSync(path, 'utf8')); } catch { /* refresh corrupt cache */ }
+        }
+        unlinkSync(path);
+    }
     let hosts = ['de1.api.radio-browser.info', 'de2.api.radio-browser.info', 'fi1.api.radio-browser.info'];
     try {
         const list = await (await fetch('https://all.api.radio-browser.info/json/servers', { headers: { 'User-Agent': UA } })).json();
