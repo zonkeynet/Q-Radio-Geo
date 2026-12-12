@@ -3,7 +3,9 @@ on:
   pull_request:
     branches: [main]
     paths:
-      - 'scripts/build_catalog.mjs'
+      - 'js/**'
+      - 'scripts/**'
+      - 'data/**'
       - 'scripts/build_tv.mjs'
       - 'scripts/build_news.mjs'
       - '.github/workflows/media-refresh.yml'
@@ -18,6 +20,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
           node-version: 22
@@ -52,3 +55,17 @@ jobs:
           node scripts/build_sw.mjs
           node --test scripts/test_stations.mjs scripts/test_directory.mjs scripts/test_sw.mjs scripts/test_size_budget.mjs scripts/test_native_app.mjs
           git status --short
+      - name: Save generated candidate files
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: qglobe-media-candidate
+          if-no-files-found: warn
+          retention-days: 7
+          path: |
+            out/radio/
+            out/tv.json
+            out/news.json
+            db/qp1ng.sqlite.gz
+            sw-manifest.json
+            sw.js
