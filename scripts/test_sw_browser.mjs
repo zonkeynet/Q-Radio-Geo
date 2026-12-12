@@ -129,9 +129,11 @@ try {
     // Data kept on first use, checked against the manifest.
     assert.deepEqual(JSON.parse((await get('data/sw-test.json')).text), { v: 1 });
     await get('data/sw-removed.json');
-    // Start-up data the first visit loaded is kept at install (from the browser's cache); the rest when first used.
-    for (const path of ['data/stations.json', 'data/places.json'])
-        assert.ok(await cached(`qglobe-shell-${versions.v1}`, path), `${path} kept at install`);
+    // Metadata is kept at install. Stations are deferred and kept when first requested.
+    assert.ok(await cached(`qglobe-shell-${versions.v1}`, 'data/places.json'), 'places kept at install');
+    assert.equal(fetched.includes('/data/stations.json'), false, 'no eager station download');
+    assert.equal((await get('data/stations.json')).status, 200);
+    await page.waitForFunction(async () => Boolean(await caches.match(new URL('data/stations.json', location.href).href, { cacheName: 'qglobe-data' })), null, { timeout: 15000 });
     for (const path of ['data/sw-test.json', 'data/sw-removed.json'])
         await page.waitForFunction(async path => Boolean(await caches.match(new URL(path, location.href).href, { cacheName: 'qglobe-data' })), path, { timeout: 15000 });
     mark = server.state.log.length;

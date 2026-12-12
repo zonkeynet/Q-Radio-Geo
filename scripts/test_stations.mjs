@@ -95,3 +95,29 @@ test('parse and prepare time (reported, not asserted)', () => {
     }
     console.log(`     ${line.join(' · ')}`);
 });
+
+
+test('deferred catalogue is single-flight, retryable and rejects mixed publications', async () => {
+    const sample = [{ id: 'a1', place_id: 'p1', title: 'Test', stream_url: 'https://example.com/audio' }];
+    const point = { id: 'p1', city: 'Test', country: 'Italy', count: 1 };
+    let calls = 0;
+    const c = new Catalog([point], null, [], { stations: 1, generated_at: 'new' }, async () => {
+        calls++;
+        if (calls === 1) return encodeStations(sample, 'old');
+        return encodeStations(sample, 'new');
+    });
+    c.initializeSearch = async () => {};
+    assert.equal(c.stationCount, 1);
+    assert.equal(c.stations.length, 0);
+    await assert.rejects(c.ensureStations(), /mixed-version/);
+    const a = c.ensureStations(), b = c.ensureStations();
+    assert.equal(a, b);
+    assert.deepEqual(await a, sample);
+    assert.deepEqual(await b, sample);
+    assert.deepEqual(c.byPlace.get('p1'), sample);
+    assert.equal(calls, 2);
+    await c.ensureStations();
+    assert.equal(calls, 2);
+    c.destroy();
+    await assert.rejects(c.ensureStations(), /closed/);
+});

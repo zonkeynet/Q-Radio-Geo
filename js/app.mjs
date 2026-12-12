@@ -1,4 +1,4 @@
-import { Catalog, loadJSON, expandStations } from './catalog.mjs';
+import { Catalog, loadJSON } from './catalog.mjs';
 import { APP_MODE, LITE_MODE, PICK_MODE, QCAST_IN_APP, pickStart, requestNativePick, requestNativeShare } from './native-app.mjs';
 import { icon } from './icons.mjs';
 import { normalize, safeLinkURL } from './core.mjs';
@@ -98,7 +98,7 @@ function showRadioList() {
     explorer.use(RADIO_DIR, radioItems(), {});
     explorer.open();
     $('sheetMeta').textContent = radioCountry ? `${tn('radio.places', radioItems().length)} · ${t('radio.biggestFirst')}`
-        : `${tn('radio.stations', catalog.stations.length)} · ${tn('radio.places', catalog.places.length)}`;
+        : `${tn('radio.stations', catalog.stationCount)} · ${tn('radio.places', catalog.places.length)}`;
 }
 
 /* ---------- Player ---------- */
@@ -206,9 +206,14 @@ function renderStationChips() {
 }
 /** The most listened stations first: the catalogue's clicks or votes when it has them, else its order. */
 const popularity = s => Number(s.clickcount ?? s.clicks ?? s.votes ?? 0) || 0;
+let radioSelection = 0;
 async function selectPlace(place, stationId = null, { fly = true } = {}) {
-    if (!ready || !place) return;
-    if (mode !== 'radio') return;
+    if (!ready || !place || mode !== 'radio' || !catalog) return;
+    const selection = ++radioSelection, selectedCatalog = catalog;
+    if (selectedCatalog.stationLoader) toast(t('app.loadingLayer', { layer: t('radio.label') }));
+    try { await selectedCatalog.ensureStations(); }
+    catch { if (selection === radioSelection && mode === 'radio') toast(t('radio.catalogFailed')); return; }
+    if (selection !== radioSelection || mode !== 'radio' || catalog !== selectedCatalog) return;
     currentPlace = catalog.byId.get(place.id);
     if (!currentPlace) return;
     const altitude = currentPlace.loc === 'n' ? 1.4 : currentPlace.loc === 'r' ? .9 : .48;
@@ -878,6 +883,7 @@ function layerError(id, retry, sheetBefore = null) {
 let switching = null, layerShown = false;
 const cancelledByUser = run => run.byUser === true;
 async function setMode(next, { remember = true } = {}) {
+    ++radioSelection;
     if (next !== 'webcams') closeWebcamPlayer();
     const def = DIRECTORIES[next], previous = mode;
     switching?.abort();
@@ -970,16 +976,16 @@ function restoreSheet(id) {
     else if (catalog) showRadioList();
 }
 let catalogLoading = null;
-/** The radio catalogue (places, stations, countries), loaded when the radio layer is first shown: a link to another
- * layer starts without it. The search index is built in its worker meanwhile. Progress: the stations file. */
-const CATALOG_FILES = ['data/places.json', 'data/stations.json', 'data/countries.json', 'data/summary.json'];
+/** First draw needs only places, countries and counts. All stations are fetched together on the first
+ * search or selection (same-origin, no country-specific request). Another layer never needs this catalogue. */
+const CATALOG_FILES = ['data/places.json', 'data/countries.json', 'data/summary.json'];
 let catalogProgress = relay(), catalogRetries = relay();
 function loadCatalog({ onProgress = null, onRetry = null, signal } = {}) {
     if (!catalogLoading) { catalogProgress = relay(); catalogRetries = relay(); }
     const progress = catalogProgress, retries = catalogRetries;
     progress.add(onProgress); retries.add(onRetry);
     const got = new Map();
-    // Progress over the four files: their sizes when the manifest has them all, else the megabytes received.
+    // Progress over metadata files: their sizes when known, else the megabytes received.
     const report = (p, { loaded }) => {
         got.set(p, loaded);
         const sizes = CATALOG_FILES.map(f => knownSize(new URL(f, document.baseURI).href));
@@ -987,11 +993,10 @@ function loadCatalog({ onProgress = null, onRetry = null, signal } = {}) {
     };
     catalogLoading ??= Promise.all(CATALOG_FILES
         .map(p => loadJSON(p, undefined, { onProgress: e => report(p, e), onRetry: retries.emit, signal })))
-        .then(([places, stationData, countries, summary]) => {
-            const stations = expandStations(stationData);
-            if (![places, stations, countries].every(Array.isArray)) throw new Error('Invalid catalog or configuration');
-            catalog = new Catalog(places, stations, countries, summary);
-            catalog.initializeSearch(); // early searches simply queue behind the index
+        .then(([places, countries, summary]) => {
+            if (![places, countries].every(Array.isArray) || !Number.isSafeInteger(summary?.stations) || summary.stations < 1)
+                throw new Error('Invalid catalog or configuration');
+            catalog = new Catalog(places, null, countries, summary, () => loadJSON('data/stations.json'));
             return catalog;
         })
         .catch(e => { catalogLoading = null; throw e; });
@@ -1038,8 +1043,13 @@ async function applyLink(p, { justShown = false } = {}) {
     const hasView = view.length === 3 && view.every(Number.isFinite);
     if (hasView) globe?.navigation.flyTo({ lat: view[0], lng: view[1], altitude: view[2] }, 0); // before the filters: live tabs load this area
     if (mode === 'radio') {
-        const s = p.get('station') && catalog.stations.find(x => x.id === p.get('station'));
-        if (s) selectPlace(catalog.byId.get(s.place_id), s.id, { fly: !hasView });
+        if (!p.get('station') || !catalog) return;
+        const selection = ++radioSelection, selectedCatalog = catalog, hash = location.hash;
+        try { await selectedCatalog.ensureStations(); }
+        catch { if (selection === radioSelection && mode === 'radio') toast(t('radio.catalogFailed')); return; }
+        if (selection !== radioSelection || mode !== 'radio' || catalog !== selectedCatalog || hash !== location.hash) return;
+        const s = selectedCatalog.stations.find(x => x.id === p.get('station'));
+        if (s) await selectPlace(catalog.byId.get(s.place_id), s.id, { fly: !hasView });
         return;
     }
     const d = dir(), values = state().values, before = JSON.stringify(values);
@@ -1577,7 +1587,12 @@ async function start() {
             if (pool.length) selectDir(pool[Math.floor(Math.random() * pool.length)]);
             return;
         }
-        if (!catalog?.stations.length) return;
+        if (!catalog) return;
+        const selection = ++radioSelection, selectedCatalog = catalog;
+        if (selectedCatalog.stationLoader) toast(t('app.loadingLayer', { layer: t('radio.label') }));
+        try { await selectedCatalog.ensureStations(); }
+        catch { if (selection === radioSelection && mode === 'radio') toast(t('radio.catalogFailed')); return; }
+        if (selection !== radioSelection || mode !== 'radio' || catalog !== selectedCatalog || !catalog.stations.length) return;
         const station = catalog.stations[Math.floor(Math.random() * catalog.stations.length)];
         selectPlace(catalog.byId.get(station.place_id), station.id);
     };
@@ -1656,7 +1671,7 @@ async function start() {
     syncAppState();
     window.addEventListener('hashchange', () => { const p = readLink(); ownHash = null; if (p) applyLink(p); });
     globalThis.QRadioGlobe = Object.freeze({
-        diagnostics: () => ({ ready, mode: config?.streamMode, places: catalog?.places.length || 0, stations: catalog?.stations.length || 0, worker: Boolean(catalog?.worker), playerState: player.state, ...globe?.diagnostics() }),
+        diagnostics: () => ({ ready, mode: config?.streamMode, places: catalog?.places.length || 0, stations: catalog?.stationCount || 0, stationsLoaded: !catalog?.stationLoader && Boolean(catalog), worker: Boolean(catalog?.worker), playerState: player.state, ...globe?.diagnostics() }),
         // The area in view, as the live loads compute it and as globe.gl's raycast does (tests compare them).
         viewBounds: () => ({ sphere: globe?.viewBounds() ?? null, raycast: globe?.viewBoundsByRaycast() ?? null })
     });
