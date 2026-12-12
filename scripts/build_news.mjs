@@ -27,6 +27,12 @@ const STALE_AFTER_H = 2;
 // [name, feed URL, language, home country]. Public feeds offered for readers; only headlines, summaries and links
 // are used. A national outlet's headline that names no place is put on its home country, and says so.
 const FEEDS = [
+    ["Il Post","https://www.ilpost.it/feed/","it","IT"],
+    ["ANSA Italia","https://www.ansa.it/sito/notizie/topnews/topnews_rss.xml","it","IT"],
+    ["elDiario.es","https://www.eldiario.es/rss/","es","ES"],
+    ["infoLibre","https://www.infolibre.es/rss","es","ES"],
+    ["El País","https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/portada","es","ES"],
+    ["Europa Press","https://www.europapress.es/rss/rss.aspx?ch=00066","es","ES"],
     ['BBC World', 'https://feeds.bbci.co.uk/news/world/rss.xml', 'en'],
     ['Al Jazeera', 'https://www.aljazeera.com/xml/rss/all.xml', 'en'],
     ['DW', 'https://rss.dw.com/rdf/rss-en-all', 'en'],
