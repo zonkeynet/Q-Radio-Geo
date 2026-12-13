@@ -14,12 +14,13 @@ jobs:
   stage:
     if: github.repository == 'zonkeynet/Q-Radio-Geo' && github.ref == 'refs/heads/release/media-staging-2026-12-13'
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 140
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
       - name: Require successful validation of the exact PR head
+        timeout-minutes: 120
         id: source
         env:
           GH_TOKEN: ${{ github.token }}
@@ -31,7 +32,32 @@ jobs:
           branch=update/europe-media-2026-12-12
           gh api "repos/$GITHUB_REPOSITORY/pulls/2" | jq -e --arg h "$head" --arg b "$base" --arg r "$GITHUB_REPOSITORY" --arg br "$branch" '.state=="open" and .head.sha==$h and .base.sha==$b and .base.ref=="main" and .head.ref==$br and .head.repo.full_name==$r' >/dev/null
           gh api "repos/$GITHUB_REPOSITORY/branches/main" | jq -e --arg b "$base" '.commit.sha==$b' >/dev/null
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" | jq -e --arg h "$head" --arg b "$base" --arg r "$GITHUB_REPOSITORY" --arg br "$branch" '.status=="completed" and .conclusion=="success" and .workflow_id==451330042 and .event=="pull_request" and .head_sha==$h and .head_branch==$br and .head_repository.full_name==$r and any(.pull_requests[]; .number==2 and .head.sha==$h and .base.sha==$b)' >/dev/null
+          # Follow the exact requested run; never accept a different or failed validation.
+          complete=false
+          failures=0
+          for ((attempt=0; attempt<110; attempt++)); do
+            if ! run_json=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run"); then
+              failures=$((failures+1))
+              if (( failures >= 5 )); then echo "::error::Unable to query validation"; exit 1; fi
+              sleep 60
+              continue
+            fi
+            failures=0
+            printf '%s\n' "$run_json" | jq -e --arg h "$head" --arg b "$base" --arg r "$GITHUB_REPOSITORY" --arg br "$branch" '.workflow_id==451330042 and .event=="pull_request" and .head_sha==$h and .head_branch==$br and .head_repository.full_name==$r and any(.pull_requests[]; .number==2 and .head.sha==$h and .base.sha==$b)' >/dev/null
+            status=$(jq -er '.status' <<< "$run_json")
+            if [[ "$status" == completed ]]; then
+              conclusion=$(jq -er '.conclusion' <<< "$run_json")
+              [[ "$conclusion" == success ]] || { echo "::error::Validation ended: $conclusion"; exit 1; }
+              complete=true
+              break
+            fi
+            echo "Validation $run is $status; no files staged."
+            sleep 60
+          done
+          [[ "$complete" == true ]] || { echo "::error::Validation did not complete before staging deadline"; exit 1; }
+          # Ensure the approved code/base have not changed during the wait.
+          gh api "repos/$GITHUB_REPOSITORY/pulls/2" | jq -e --arg h "$head" --arg b "$base" --arg r "$GITHUB_REPOSITORY" --arg br "$branch" '.state=="open" and .head.sha==$h and .base.sha==$b and .base.ref=="main" and .head.ref==$br and .head.repo.full_name==$r' >/dev/null
+          gh api "repos/$GITHUB_REPOSITORY/branches/main" | jq -e --arg b "$base" '.commit.sha==$b' >/dev/null
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts" | jq -e '[.artifacts[] | select(.name=="qglobe-tested-release" and .expired==false)] | length==1' >/dev/null
           printf 'head=%s\nbase=%s\nrun=%s\n' "$head" "$base" "$run" >> "$GITHUB_OUTPUT"
           gh run download "$run" --repo "$GITHUB_REPOSITORY" --name qglobe-tested-release --dir "$RUNNER_TEMP/qglobe-tested"
