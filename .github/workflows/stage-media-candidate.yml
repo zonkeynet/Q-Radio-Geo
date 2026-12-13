@@ -1,0 +1,69 @@
+name: Stage tested Q-Globe media release
+on:
+  push:
+    branches: [release/media-staging-2026-12-13]
+    paths: ['release-tools/request.json']
+permissions:
+  contents: write
+  actions: read
+  pull-requests: read
+concurrency:
+  group: stage-qglobe-media-pr2
+  cancel-in-progress: false
+jobs:
+  stage:
+    if: github.repository == 'zonkeynet/Q-Radio-Geo' && github.ref == 'refs/heads/release/media-staging-2026-12-13'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Require successful validation of the exact PR head
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          run=$(jq -er '.run_id | select(type == "number" and . > 0 and floor == .)' release-tools/request.json)
+          head=$(jq -er '.head_sha | select(test("^[0-9a-f]{40}$"))' release-tools/request.json)
+          base=$(jq -er '.base_sha | select(test("^[0-9a-f]{40}$"))' release-tools/request.json)
+          branch=update/europe-media-2026-12-12
+          gh api "repos/$GITHUB_REPOSITORY/pulls/2" | jq -e --arg h "$head" --arg b "$base" --arg r "$GITHUB_REPOSITORY" --arg br "$branch" '.state=="open" and .head.sha==$h and .base.sha==$b and .base.ref=="main" and .head.ref==$br and .head.repo.full_name==$r' >/dev/null
+          gh api "repos/$GITHUB_REPOSITORY/branches/main" | jq -e --arg b "$base" '.commit.sha==$b' >/dev/null
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" | jq -e --arg h "$head" --arg b "$base" --arg r "$GITHUB_REPOSITORY" --arg br "$branch" '.status=="completed" and .conclusion=="success" and .workflow_id==451330042 and .event=="pull_request" and .head_sha==$h and .head_branch==$br and .head_repository.full_name==$r and any(.pull_requests[]; .number==2 and .head.sha==$h and .base.sha==$b)' >/dev/null
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts" | jq -e '[.artifacts[] | select(.name=="qglobe-tested-release" and .expired==false)] | length==1' >/dev/null
+          printf 'head=%s\nbase=%s\nrun=%s\n' "$head" "$base" "$run" >> "$GITHUB_OUTPUT"
+          gh run download "$run" --repo "$GITHUB_REPOSITORY" --name qglobe-tested-release --dir "$RUNNER_TEMP/qglobe-tested"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ steps.source.outputs.head }}
+          path: candidate
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 22
+      - name: Verify and apply exactly the tested payload
+        run: |
+          python3 release-tools/stage_media.py "$RUNNER_TEMP/qglobe-tested" candidate
+          cd candidate
+          node scripts/build_sw.mjs --check
+          node --test scripts/test_stations.mjs scripts/test_directory.mjs scripts/test_sw.mjs scripts/test_size_budget.mjs scripts/test_native_app.mjs scripts/test_reconcile_radio.mjs
+      - name: Commit only validated files to PR branch
+        working-directory: candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_HEAD: ${{ steps.source.outputs.head }}
+          EXPECTED_BASE: ${{ steps.source.outputs.base }}
+          SOURCE_RUN: ${{ steps.source.outputs.run }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          gh api "repos/$GITHUB_REPOSITORY/pulls/2" | jq -e --arg h "$EXPECTED_HEAD" --arg b "$EXPECTED_BASE" '.state=="open" and .head.sha==$h and .base.sha==$b and .head.ref=="update/europe-media-2026-12-12"' >/dev/null
+          gh api "repos/$GITHUB_REPOSITORY/branches/main" | jq -e --arg b "$EXPECTED_BASE" '.commit.sha==$b' >/dev/null
+          git add -- data/stations.json data/places.json data/countries.json data/summary.json data/tv.json db/qp1ng.sqlite.gz sw-manifest.json sw.js index.html
+          if git diff --cached --quiet; then echo 'Already staged'; exit 0; fi
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Stage tested Q-Globe media release (run $SOURCE_RUN)"
+          git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push origin HEAD:refs/heads/update/europe-media-2026-12-12
+          printf 'Staged commit: %s\nSource run: %s\nNo merge or production deployment performed.\n' "$(git rev-parse HEAD)" "$SOURCE_RUN" >> "$GITHUB_STEP_SUMMARY"
