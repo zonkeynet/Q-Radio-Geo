@@ -260,7 +260,7 @@ for (const s of rb) {
     if (isRadioGarden(new URL(safe))) { stats.via_radio_garden++; continue; }
     const url = withoutRadioGardenParams(safe);
     const title = String(s.name || '').replace(/\s+/g, ' ').trim().slice(0, 100);
-    if (!title) { stats.no_name++; continue; }
+    if (!norm(title)) { stats.no_name++; continue; } // punctuation/formatting alone does not identify a station
     const key = `${norm(title)}|${url}`;
     const prev = byKey.get(key);
     if (prev) { stats.duplicates++; if ((s.votes || 0) <= (prev.raw.votes || 0)) continue; }

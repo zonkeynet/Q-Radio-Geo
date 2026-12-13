@@ -42,3 +42,26 @@ test('reject unsafe addresses and recognise media samples',()=>{
     assert.equal(mediaKind(Buffer.from('ID3abc')),'audio');
     assert.equal(mediaKind(Buffer.from('<html>error</html>')),null);
 });
+
+test('quarantines an isolated symbol-only title without dropping valid rows',async()=>{
+    const a=row('aaaaaaaaaaaa','Same','a'),b=row('bbbbbbbbbbbb','*** 🎵','b');
+    const result=await reconcile(data([a]),data([a,b]),{curated:[],probe:async()=>({ok:false})});
+    assert.deepEqual(result.stations,[a]);
+    assert.equal(result.report.fresh,2);
+    assert.equal(result.report.fresh_accepted,1);
+    assert.deepEqual(result.report.rejected_fresh,[{id:b.id,title:b.title,reason:'empty normalized title'}]);
+    assert.equal(result.places[0].count,1);
+});
+test('rejects materially malformed snapshots and duplicate accepted IDs',async()=>{
+    const a=row('aaaaaaaaaaaa','Same','a'),b=row('bbbbbbbbbbbb','***','b'),c=row('cccccccccccc','!!!','c');
+    await assert.rejects(reconcile(data([a]),data([a,b,c]),{curated:[]}),/materially malformed/);
+    await assert.rejects(reconcile(data([a]),data([a,a]),{curated:[]}),/duplicate fresh IDs/);
+});
+test('an already-listed curated station is independently sampled and reported',async()=>{
+    const a=row('aaaaaaaaaaaa','Same','a');
+    const c={title:'Same',country:'Italy',cities:['Florence'],stream_url:a.stream_url,homepage:a.homepage};
+    let n=0;
+    const result=await reconcile(data([a]),data([a]),{curated:[c],probe:async()=>{n++;return {ok:true,kind:'audio'};}});
+    assert.equal(n,1);
+    assert.equal(result.report.curated[0].status,'existing stream sampled');
+});

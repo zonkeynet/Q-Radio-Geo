@@ -33,13 +33,25 @@ export const CURATED = [{
 }];
 
 export async function reconcile(previous,fresh,{probe=probeRadio,curated=CURATED,concurrency=24}={}){
-    const old=previous.stations,next=fresh.stations.map(s=>({...s}));
+    const old=previous.stations, next=[], rejectedFresh=[];
+    assert.ok(Array.isArray(old)&&Array.isArray(fresh.stations),'invalid catalogue arrays');
     const oldPlaces=new Map(previous.places.map(p=>[p.id,p]));
     const points=new Map(fresh.places.map(p=>[p.id,{...p}]));
-    assert.ok(old.length&&next.length,'empty catalogue');
+    assert.ok(old.length&&fresh.stations.length,'empty catalogue');
     assert.equal(new Set(old.map(s=>s.id)).size,old.length,'duplicate previous IDs');
+    // Keep the accepted subset strict, but quarantine individual malformed upstream records.
+    for(const row of fresh.stations){
+        const reason=!row||!idOK(row.id)?'invalid ID':
+            !geoOK(points.get(row.place_id))?'invalid geographic reference':
+            !canonical(row)?'invalid public HTTPS URL':
+            typeof row.title!=='string'||!norm(row.title)?'empty normalized title':null;
+        if(reason){rejectedFresh.push({id:row?.id??null,title:typeof row?.title==='string'?row.title.slice(0,100):null,reason});continue;}
+        next.push({...row});
+    }
+    const maxRejected=Math.max(1,Math.floor(fresh.stations.length*0.005));
+    if(rejectedFresh.length)console.warn('Quarantined fresh records:',rejectedFresh.length,'of',fresh.stations.length);
+    assert.ok(next.length&&rejectedFresh.length<=maxRejected,'fresh catalogue is materially malformed');
     assert.equal(new Set(next.map(s=>s.id)).size,next.length,'duplicate fresh IDs');
-    for(const row of next)assert.ok(idOK(row.id)&&geoOK(points.get(row.place_id))&&canonical(row)&&norm(row.title),'invalid fresh station');
     const country=(p,s)=>p.get(s.place_id)?.country;
     // Country + exact name + same stream is the strongest equivalent record.
     // Homepage alone is insufficient because many networks share a website.
@@ -48,7 +60,7 @@ export async function reconcile(previous,fresh,{probe=probeRadio,curated=CURATED
     const oldExact=unique(old,s=>exact(oldPlaces,s)),newExact=unique(next,s=>exact(points,s));
     const oldNamed=unique(old,s=>named(oldPlaces,s)),newNamed=unique(next,s=>named(points,s));
     const ids=new Set(next.map(s=>s.id)),oldIds=new Set(old.map(s=>s.id));
-    const report={old:old.length,fresh:next.length,unchanged_ids:0,reused_ids:0,recovered:0,aliases:[],unavailable:[],curated:[],curated_added:0};
+    const report={old:old.length,fresh:fresh.stations.length,fresh_accepted:next.length,rejected_fresh:rejectedFresh,unchanged_ids:0,reused_ids:0,recovered:0,aliases:[],unavailable:[],curated:[],curated_added:0};
     for(const row of next){
         if(oldIds.has(row.id)){report.unchanged_ids++;continue;}
         const a=exact(points,row),b=named(points,row);
@@ -89,7 +101,11 @@ export async function reconcile(previous,fresh,{probe=probeRadio,curated=CURATED
         const url=publicHttps(c.stream_url);
         const exists=next.find(s=>country(points,s)===c.country&&(canonical(s)===url||
             (c.title==='Radio Mitology 70-80'&&/\bmitology\b/i.test(s.title)&&home(s)==='mitology.it')));
-        if(exists){report.curated.push({title:c.title,status:'already present',id:exists.id});continue;}
+        if(exists){
+            const result=await checked(canonical(exists));
+            report.curated.push({title:c.title,status:result.ok?'existing stream sampled':'existing stream probe failed',id:exists.id,...(!result.ok?{reason:result.reason}:{})});
+            continue;
+        }
         const point=[...points.values(),...oldPlaces.values()].find(p=>p.country===c.country&&!p.loc&&c.cities.some(n=>norm(n)===norm(p.city)));
         if(!url||!point){report.curated.push({title:c.title,status:'missing safe URL or city'});continue;}
         const result=await checked(url);
@@ -148,6 +164,7 @@ export async function reconcile(previous,fresh,{probe=probeRadio,curated=CURATED
     assert.equal(new Set(next.map(s=>s.id)).size,next.length);
     assert.equal(places.reduce((a,p)=>a+p.count,0),next.length);
     assert.equal(countries.reduce((a,p)=>a+p.stations_count,0),next.length);
+    for(const [id,target] of Object.entries(aliases))assert.ok(!ids.has(id)&&ids.has(target),'invalid alias target');
     return {stations:next,places,countries,summary,report};
 }
 function load(dir){
@@ -162,6 +179,6 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
     for(const k of ['places','countries','summary'])writeFileSync(join(newDir,k+'.json'),JSON.stringify(result[k]));
     writeFileSync(join(newDir,'stations.json'),JSON.stringify(encodeStations(result.stations,result.summary.generated_at)));
     writeFileSync(reportPath,JSON.stringify(result.report,null,2));
-    const {aliases,unavailable,...small}=result.report;
-    console.log(JSON.stringify({...small,aliases:aliases.length,unavailable:unavailable.length},null,2));
+    const {aliases,unavailable,rejected_fresh,...small}=result.report;
+    console.log(JSON.stringify({...small,aliases:aliases.length,unavailable:unavailable.length,rejected_fresh:rejected_fresh.length},null,2));
 }
