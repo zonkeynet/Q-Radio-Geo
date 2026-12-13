@@ -20,8 +20,33 @@
             if (recent.length >= 2) return;
             sessionStorage.setItem(KEY, JSON.stringify([...recent, now]));
         } catch { return; }
-        sw.addEventListener('controllerchange', () => location.reload(), { once: true });
-        waiting.postMessage('qglobe:activate');
+        const oldController = sw.controller;
+        let done = false, timer, attempts = 0;
+        const stop = () => {
+            done = true;
+            clearTimeout(timer);
+            sw.removeEventListener('controllerchange', changed);
+        };
+        const changed = () => {
+            if (sw.controller && sw.controller !== oldController) {
+                stop();
+                location.reload();
+            }
+        };
+        sw.addEventListener('controllerchange', changed);
+        const activate = () => {
+            if (done) return;
+            if (sw.controller && sw.controller !== oldController) { changed(); return; }
+            if (attempts >= 10 || (reg.waiting && reg.waiting !== waiting)) { stop(); return; }
+            attempts++;
+            // Do not request another activation after user input. An activation
+            // already requested cannot be revoked, so keep its reload listener.
+            if (!touched && reg.waiting === waiting) {
+                try { waiting.postMessage('qglobe:activate'); } catch { /* retry below */ }
+            }
+            timer = setTimeout(activate, 1500);
+        };
+        activate();
     }).catch(() => {});
 
     // Registered once the globe shows its layer and the page is idle, so installing (which takes the files from the

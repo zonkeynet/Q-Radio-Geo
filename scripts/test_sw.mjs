@@ -55,7 +55,7 @@ function loadWorker(scope = 'https://globe.qp1ng.com/', source = read('sw.js')) 
             respondWith: p => { responded = true; p.catch?.(() => {}); }, waitUntil: () => {}, preloadResponse: Promise.resolve(undefined) });
         return responded;
     };
-    return { listeners, handled };
+    return { listeners, handled, self };
 }
 
 test('the worker answers only same-origin GETs of the globe’s own files', () => {
@@ -137,4 +137,32 @@ test('index.html loads the registration script and the CSP allows the worker', (
     const html = read('index.html');
     assert.match(html, /<script defer src="\.\/js\/sw-register\.js"><\/script>/);
     assert.match(html, /worker-src 'self'/);
+});
+
+test('activation message extends the service worker lifetime', async () => {
+    const {listeners,self}=loadWorker();
+    let finish, task;
+    self.skipWaiting=()=>new Promise(resolve=>{finish=resolve;});
+    listeners.message({data:'qglobe:activate',waitUntil:p=>{task=p;}});
+    assert.equal(typeof task?.then,'function');
+    finish(); await task;
+});
+test('waiting worker retries and reloads exactly once after controller changes', async () => {
+    const old={}, timers=[], listeners=new Map();
+    let posts=0,reloads=0;
+    const waiting={postMessage:()=>posts++}, reg={waiting,active:old};
+    const sw={controller:old,getRegistration:async()=>reg,register:async()=>reg,
+        addEventListener:(k,cb)=>listeners.set(k,cb),removeEventListener:(k)=>listeners.delete(k)};
+    const ctx=vm.createContext({navigator:{serviceWorker:sw},window:{isSecureContext:true},
+        location:{hostname:'localhost',reload:()=>reloads++},document:{baseURI:'http://localhost/'},URL,
+        sessionStorage:{getItem:()=>null,setItem(){}},addEventListener:()=>{},
+        setTimeout:cb=>{timers.push(cb);return timers.length;},clearTimeout:()=>{},
+        PerformanceObserver:class{observe(){}}});
+    vm.runInContext(read('js/sw-register.js'),ctx);
+    await Promise.resolve();
+    assert.equal(posts,1);
+    timers.shift()();assert.equal(posts,2);
+    sw.controller={};listeners.get('controllerchange')();
+    for(const cb of timers.splice(0))cb();
+    assert.equal(reloads,1);assert.equal(posts,2);
 });

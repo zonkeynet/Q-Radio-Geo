@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - 'js/**'
+      - 'sw.js'
       - 'scripts/**'
       - 'data/**'
       - 'scripts/build_tv.mjs'
@@ -12,6 +13,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: media-refresh-${{ github.ref }}
   cancel-in-progress: true
@@ -45,12 +47,42 @@ jobs:
         run: |
           node -e 'const n=require("./out/news.json"); for(const f of n.feeds) console.log(f.name, f.error || f.n);'
           git status --short
+      - name: Reuse the reconciled snapshot from the previous browser-only failure
+        id: radio_candidate
+        if: github.event_name == 'pull_request' && github.event.pull_request.number == 2 && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          echo 'reused=false' >> "$GITHUB_OUTPUT"
+          old=76d484f0ca8c11a5e1a0be42ec4943b13ddb1ec7
+          if ! git merge-base --is-ancestor "$old" HEAD || ! git diff --quiet "$old" HEAD -- data scripts/build_catalog.mjs scripts/reconcile_radio.mjs scripts/probe_radio.mjs scripts/stations_format.mjs js/catalog.mjs; then exit 0; fi
+          run=49144398138
+          artifact=16690546740
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" | jq -e --arg h "$old" --arg r "$GITHUB_REPOSITORY" '.head_sha==$h and .head_repository.full_name==$r and .workflow_id==451330042 and .status=="completed" and .event=="pull_request" and any(.pull_requests[]; .number==2)' >/dev/null
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs" | jq -e 'any(.jobs[]; .name=="validate" and any(.steps[]; .name=="Rebuild radio catalog in isolated directory" and .conclusion=="success") and any(.steps[]; .name=="Rebuild and test release candidate" and .conclusion=="success") and any(.steps[]; .name=="Check SQLite integrity and exact radio counts" and .conclusion=="success"))' >/dev/null
+          metadata=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$artifact")
+          if jq -e '.expired==true' <<< "$metadata" >/dev/null; then exit 0; fi
+          jq -e --arg h "$old" --argjson run "$run" '.name=="qglobe-media-candidate" and .expired==false and .digest=="sha256:1af9efeda0b709b256f3c046d28fbf6829199ce2d16499ed994fcb7f3f121ed0" and .workflow_run.id==$run and .workflow_run.head_sha==$h' <<< "$metadata" >/dev/null
+          archive="$RUNNER_TEMP/radio-candidate.zip"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$artifact/zip" > "$archive"
+          echo '1af9efeda0b709b256f3c046d28fbf6829199ce2d16499ed994fcb7f3f121ed0  '"$archive" | sha256sum -c -
+          mkdir -p out/radio
+          for f in radio/stations.json radio/places.json radio/countries.json radio/summary.json radio-reconciliation.json; do
+            unzip -p "$archive" "$f" > "out/$f"
+            test -s "out/$f"
+          done
+          echo 'reused=true' >> "$GITHUB_OUTPUT"
       - name: Rebuild radio catalog in isolated directory
+        if: steps.radio_candidate.outputs.reused != 'true'
         run: |
           mkdir -p out/radio
           node scripts/build_catalog.mjs --refresh-radio true --out out/radio
           node scripts/reconcile_radio.mjs data out/radio out/radio-reconciliation.json
           node --input-type=module -e 'import {readFileSync} from "node:fs"; import {expandStations} from "./js/catalog.mjs"; const read=p=>JSON.parse(readFileSync(p,"utf8")); const old=expandStations(read("data/stations.json")), next=expandStations(read("out/radio/stations.json")); if(!next || next.length<30000) throw Error("Incomplete radio catalog"); const ids=new Set(next.map(s=>s.id)); console.log("Old:",old.length,"New:",next.length,"Missing previous IDs:",old.filter(s=>!ids.has(s.id)).length); console.log("Mitology:",next.filter(s=>/mitology/i.test(s.title)));'
+      - name: Verify reconciled radio snapshot
+        run: |
+          node --input-type=module -e 'import assert from "node:assert/strict"; import {readFileSync} from "node:fs"; import {expandStations} from "./js/catalog.mjs"; const read=p=>JSON.parse(readFileSync(p,"utf8")); const s=read("out/radio/summary.json"), p=read("out/radio/stations.json"), rows=expandStations(p), report=read("out/radio-reconciliation.json"); assert.ok(rows.length>=30000); assert.equal(p.generated_at,s.generated_at); assert.equal(rows.length,s.stations); assert.equal(report.final,rows.length); assert.equal(report.missing_previous_ids,report.aliases.length+report.unavailable.length); console.log("Reconciled radio rows:",rows.length); console.log("Curated outcomes:",report.curated);'
       - name: Rebuild and test release candidate
         run: |
           cp out/radio/{stations,places,countries,summary}.json data/
@@ -74,12 +106,16 @@ jobs:
         run: |
           npm install --prefix "$RUNNER_TEMP/qglobe-browser" --no-save --ignore-scripts playwright@1.58.2
           "$RUNNER_TEMP/qglobe-browser/node_modules/.bin/playwright" install --with-deps chromium
-      - name: Browser and offline regression
+      - name: Offline and service worker regression
+        id: offline
         env:
           CODEX_PRIMARY_RUNTIME_NODE_MODULES: ${{ runner.temp }}/qglobe-browser
-        run: |
-          node scripts/test_sw_browser.mjs
-          node scripts/test_smoke_browser.mjs
+        run: node scripts/test_sw_browser.mjs
+      - name: Browser smoke regression
+        if: success() || steps.offline.conclusion == 'failure'
+        env:
+          CODEX_PRIMARY_RUNTIME_NODE_MODULES: ${{ runner.temp }}/qglobe-browser
+        run: node scripts/test_smoke_browser.mjs
       - name: Assemble tested release
         run: |
           mkdir -p out/release/data out/release/db

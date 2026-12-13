@@ -161,7 +161,10 @@ async function selfDestruct() {
 self.addEventListener('activate', event => event.waitUntil(ENABLED ? activate() : selfDestruct()));
 // A page that starts while this version waits asks it to take over, then reloads (js/sw-register.js).
 self.addEventListener('message', event => {
-    if (ENABLED && event.data === 'qglobe:activate') self.skipWaiting();
+    if (ENABLED && event.data === 'qglobe:activate') {
+        // Keep the worker alive for the asynchronous activation request.
+        event.waitUntil(self.skipWaiting());
+    }
     if (event.data === 'qglobe:version') event.source?.postMessage({ kind: 'qglobe:version', version: MANIFEST_HASH, enabled: ENABLED });
 });
 
