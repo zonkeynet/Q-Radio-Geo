@@ -10,10 +10,12 @@
  * --positions: CSV of a previous catalog (id, title, city, country, latitude, longitude, ...) used to
  * place stations that have no coordinates of their own.
  */
-import { mkdirSync, existsSync, readFileSync, writeFileSync, statSync, unlinkSync } from 'node:fs';
+import { mkdirSync, existsSync, readFileSync, writeFileSync, statSync, renameSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { inflateRawSync } from 'node:zlib';
+import { createHash } from 'node:crypto';
+import { probeRadio, publicHttps } from './probe_radio.mjs';
 import { encodeStations } from './stations_format.mjs';
 
 process.env.UV_THREADPOOL_SIZE ??= '32'; // more parallel DNS lookups for the HTTPS probe
@@ -36,21 +38,29 @@ async function download(url, file) {
 }
 async function radioBrowserStations() {
     const path = join(CACHE, 'radio-browser-stations.json');
-    if (existsSync(path)) {
-        if (Date.now() - statSync(path).mtimeMs < 24 * 3600e3 && args['refresh-radio'] !== 'true') {
-            try { return JSON.parse(readFileSync(path, 'utf8')); } catch { /* refresh corrupt cache */ }
-        }
-        unlinkSync(path);
+    const validate = list => {
+        if (!Array.isArray(list) || list.length < 30000 || list.length > 200000 ||
+            !list.every(s => s && typeof s.stationuuid === 'string' && typeof s.name === 'string'))
+            throw new Error('Invalid or incomplete Radio Browser snapshot');
+        return list;
+    };
+    if (existsSync(path) && Date.now() - statSync(path).mtimeMs < 24 * 3600e3 && args['refresh-radio'] !== 'true') {
+        try { return validate(JSON.parse(readFileSync(path, 'utf8'))); } catch { /* refresh corrupt cache */ }
     }
     let hosts = ['de1.api.radio-browser.info', 'de2.api.radio-browser.info', 'fi1.api.radio-browser.info'];
     try {
-        const list = await (await fetch('https://all.api.radio-browser.info/json/servers', { headers: { 'User-Agent': UA } })).json();
-        hosts = [...new Set([...list.map(s => s.name), ...hosts])];
+        const list = await (await fetch('https://all.api.radio-browser.info/json/servers', { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(15000) })).json();
+        hosts = [...new Set([...list.map(s => s.name).filter(n => typeof n === 'string' && /^[a-z0-9-]+\.api\.radio-browser\.info$/i.test(n)), ...hosts])];
     } catch { /* fall back to the static list */ }
     for (const host of hosts) {
         try {
-            const buf = await download(`https://${host}/json/stations/search?hidebroken=true&limit=200000`, 'radio-browser-stations.json');
-            return JSON.parse(buf.toString('utf8'));
+            const res = await fetch(`https://${host}/json/stations/search?hidebroken=true&limit=200000`, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(120000) });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const buf = Buffer.from(await res.arrayBuffer());
+            const snapshot = validate(JSON.parse(buf.toString('utf8')));
+            writeFileSync(path + '.tmp', buf);
+            renameSync(path + '.tmp', path);
+            return snapshot;
         } catch (e) { console.warn(`  ${host}: ${e.message}`); }
     }
     throw new Error('No Radio Browser server reachable');
@@ -103,17 +113,7 @@ function km(aLat, aLng, bLat, bLng) {
 }
 const round = (v, d = 4) => Math.round(v * 10 ** d) / 10 ** d;
 /** Same rules as safeAudioURL() in js/core.mjs, so every exported link is playable by the client. */
-function safeHttpsURL(value) {
-    if (typeof value !== 'string' || value.length > 2048 || /[\x00-\x20\\]/.test(value)) return null;
-    try {
-        const u = new URL(value);
-        if (u.protocol !== 'https:' || u.username || u.password) return null;
-        u.hash = '';
-        if (u.hostname === 'localhost' || /\.(localhost|local|internal)$/.test(u.hostname)) return null;
-        if (u.hostname.includes(':') || /^[\d.]+$/.test(u.hostname) || !u.hostname.includes('.')) return null;
-        return u.href;
-    } catch { return null; }
-}
+function safeHttpsURL(value) { return publicHttps(value); }
 function safeHomepage(value) {
     if (typeof value !== 'string' || value.length > 300 || /[\x00-\x20\\]/.test(value)) return undefined;
     try { const u = new URL(value); return ['http:', 'https:'].includes(u.protocol) && !u.username && !u.password && !isRadioGarden(u) ? u.href : undefined; }
@@ -220,18 +220,11 @@ function capitalOf(cc) {
 // An HTTPS page cannot play http:// audio, but many stream servers answer on https:// too
 // (the same upgrade a browser attempts). Each candidate gets one short request; results are cached.
 const upgradeOf = v => typeof v === 'string' && /^http:\/\//i.test(v) ? safeHttpsURL(`https://${v.slice(7)}`) : null;
-const PROBE_FILE = join(CACHE, 'https-probe.json'), PROBE_TTL = 14 * 864e5;
-const probes = existsSync(PROBE_FILE) ? JSON.parse(readFileSync(PROBE_FILE, 'utf8')) : {};
+const PROBE_FILE = join(CACHE, 'https-probe-v2.json'), PROBE_TTL = 14 * 864e5;
+const probes = (() => { try { return JSON.parse(readFileSync(PROBE_FILE, 'utf8')) || {}; } catch { return {}; } })();
 async function probeHttps(url) {
-    const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 10000);
-    try {
-        const res = await fetch(url, { signal: controller.signal, headers: { 'User-Agent': UA, 'Icy-MetaData': '0' } });
-        const type = res.headers.get('content-type') || '';
-        if (!res.ok) return { ok: false, why: `status ${res.status}` };
-        if (!res.url.startsWith('https://')) return { ok: false, why: 'redirects to http' };
-        return /audio|ogg|mpegurl|octet-stream|mp2t|aac/i.test(type) ? { ok: true } : { ok: false, why: `type ${type.slice(0, 40)}` };
-    } catch (e) { return { ok: false, why: controller.signal.aborted ? 'timeout' : 'network' }; }
-    finally { clearTimeout(timer); controller.abort(); }
+    const result = await probeRadio(url);
+    return { ok: result.ok, why: result.reason };
 }
 // Timeouts may come from a busy network rather than the station: retry them after a day.
 const probeFresh = p => p && Date.now() - p.t < (p.why === 'timeout' ? 864e5 : PROBE_TTL);
@@ -241,7 +234,7 @@ if (args['probe-http'] !== 'false') {
     console.log(`https probe: ${todo.length} http-only streams to test`);
     let done = 0;
     // Moderate parallelism: DNS lookups run on a small thread pool and time out when flooded.
-    await Promise.all(Array.from({ length: Number(args['probe-concurrency']) || 48 }, async () => {
+    await Promise.all(Array.from({ length: Math.max(1, Math.min(48, Number(args['probe-concurrency']) || 32)) }, async () => {
         while (todo.length) {
             const u = todo.pop();
             probes[u] = { ...await probeHttps(u), t: Date.now() };
@@ -276,6 +269,7 @@ for (const s of rb) {
 
 // ---------- location hints for stations without coordinates ----------
 const validGeo = s => {
+    if (s.geo_lat === null || s.geo_long === null || s.geo_lat === undefined || s.geo_long === undefined || s.geo_lat === '' || s.geo_long === '') return null;
     const lat = Number(s.geo_lat), lng = Number(s.geo_long);
     return Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && (lat || lng) ? { lat, lng } : null;
 };
@@ -445,8 +439,11 @@ for (const { raw, url, title, upgraded } of byKey.values()) {
         stats.duplicates++; p.count--; precision[kind]--;
         if (rank <= dup.rank) continue;
     }
-    const hex = String(raw.stationuuid).replace(/[^0-9a-f]/gi, '');
-    let id = hex.slice(0, 12); for (let n = 13; usedIds.has(id); n++) id = hex.slice(0, n);
+    const rawHex = String(raw.stationuuid).replace(/[^0-9a-f]/gi, '').toLowerCase();
+    const hex = rawHex.length === 32 ? rawHex : createHash('sha256').update(JSON.stringify([raw.stationuuid, title, url, p.id])).digest('hex').slice(0, 32);
+    let id = hex.slice(0, 12);
+    for (let n = 13; n <= 32 && usedIds.has(id); n++) id = hex.slice(0, n);
+    for (let salt = 0; usedIds.has(id); salt++) id = createHash('sha256').update(JSON.stringify([hex, title, url, p.id, salt])).digest('hex').slice(0, 32);
     usedIds.add(id);
     const st = { id, place_id: p.id, title, stream_url: url };
     const homepage = safeHomepage(raw.homepage); if (homepage) st.homepage = homepage;

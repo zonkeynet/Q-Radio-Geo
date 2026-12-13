@@ -12,10 +12,13 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: media-refresh-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   validate:
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -29,7 +32,7 @@ jobs:
           node --check scripts/build_catalog.mjs
           node --check scripts/build_tv.mjs
           node --check scripts/build_news.mjs
-          node --test scripts/test_stations.mjs scripts/test_directory.mjs
+          node --test scripts/test_stations.mjs scripts/test_directory.mjs scripts/test_reconcile_radio.mjs
           node --test tests/news/place.test.mjs tests/news/sign.test.mjs
       - name: Validate RSS and TV candidates
         run: |
@@ -46,6 +49,7 @@ jobs:
         run: |
           mkdir -p out/radio
           node scripts/build_catalog.mjs --refresh-radio true --out out/radio
+          node scripts/reconcile_radio.mjs data out/radio out/radio-reconciliation.json
           node --input-type=module -e 'import {readFileSync} from "node:fs"; import {expandStations} from "./js/catalog.mjs"; const read=p=>JSON.parse(readFileSync(p,"utf8")); const old=expandStations(read("data/stations.json")), next=expandStations(read("out/radio/stations.json")); if(!next || next.length<30000) throw Error("Incomplete radio catalog"); const ids=new Set(next.map(s=>s.id)); console.log("Old:",old.length,"New:",next.length,"Missing previous IDs:",old.filter(s=>!ids.has(s.id)).length); console.log("Mitology:",next.filter(s=>/mitology/i.test(s.title)));'
       - name: Rebuild and test release candidate
         run: |
@@ -55,6 +59,42 @@ jobs:
           node scripts/build_sw.mjs
           node --test scripts/test_stations.mjs scripts/test_directory.mjs scripts/test_sw.mjs scripts/test_size_budget.mjs scripts/test_native_app.mjs
           git status --short
+      - name: Check SQLite integrity and exact radio counts
+        run: |
+          python3 - <<'PY'
+          import sqlite3, json
+          with open('data/summary.json', encoding='utf-8') as f: summary=json.load(f)
+          with sqlite3.connect('db/qp1ng.sqlite') as db:
+              assert db.execute('PRAGMA integrity_check').fetchall()==[('ok',)]
+              assert db.execute('SELECT COUNT(*) FROM radio_stations').fetchone()[0]==summary['stations']
+              assert db.execute('SELECT COUNT(*) FROM radio_places').fetchone()[0]==summary['places']
+              assert db.execute('SELECT COUNT(*) FROM radio_stations s LEFT JOIN radio_places p ON s.place_id=p.id WHERE p.id IS NULL').fetchone()[0]==0
+          PY
+      - name: Install browser test runner
+        run: |
+          npm install --prefix "$RUNNER_TEMP/qglobe-browser" --no-save --ignore-scripts playwright@1.58.2
+          "$RUNNER_TEMP/qglobe-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Browser and offline regression
+        env:
+          CODEX_PRIMARY_RUNTIME_NODE_MODULES: ${{ runner.temp }}/qglobe-browser
+        run: |
+          node scripts/test_sw_browser.mjs
+          node scripts/test_smoke_browser.mjs
+      - name: Assemble tested release
+        run: |
+          mkdir -p out/release/data out/release/db
+          cp data/{stations,places,countries,summary,tv}.json out/release/data/
+          cp db/qp1ng.sqlite.gz out/release/db/
+          cp sw-manifest.json sw.js index.html out/release/
+          cd out/release
+          sha256sum data/{stations,places,countries,summary,tv}.json db/qp1ng.sqlite.gz sw-manifest.json sw.js index.html > SHA256SUMS
+      - name: Save tested release
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: qglobe-tested-release
+          if-no-files-found: error
+          retention-days: 7
+          path: out/release/
       - name: Save generated candidate files
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -66,6 +106,4 @@ jobs:
             out/radio/
             out/tv.json
             out/news.json
-            db/qp1ng.sqlite.gz
-            sw-manifest.json
-            sw.js
+            out/radio-reconciliation.json

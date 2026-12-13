@@ -120,6 +120,7 @@ CREATE INDEX idx_surveillance_geo ON surveillance_nodes(lat, lon);
 """
 SOURCES = [
     ("radio-browser", "Radio Browser", "https://www.radio-browser.info", "community database, see site", "radio stations and direct stream links"),
+    ("curated-radio", "Q-Globe curated radio", "https://github.com/zonkeynet/Q-Radio-Geo", "individual source; see data/summary.json", "documented direct public stream candidates with fresh HTTPS media sample"),
     ("geonames", "GeoNames cities1000", "https://www.geonames.org", "CC BY 4.0", "city names and positions"),
     ("natural-earth", "Natural Earth admin-1", "https://www.naturalearthdata.com", "public domain", "regions"),
     ("positions-csv", "Radio Garden catalog export (radio_globe_dataset.csv)", "", "rights not cleared",
@@ -205,8 +206,9 @@ def main():
     precision = {None: "city", "r": "region", "n": "country"}
     insert("radio_places", ((p["id"], p["city"], p["country"], p["lat"], p["lng"], p["count"], precision.get(p.get("loc"), "city"))
                             for p in load("places.json")))
+    curated = load("summary.json").get("manual_station_sources", {})
     insert("radio_stations", ((s["id"], s["place_id"], s["title"], s["stream_url"], s.get("homepage"), s.get("codec"),
-                               s.get("bitrate"), s.get("hls", 0), "radio-browser") for s in expand_stations(load("stations.json"))))
+                               s.get("bitrate"), s.get("hls", 0), "curated-radio" if s["id"] in curated else "radio-browser") for s in expand_stations(load("stations.json"))))
     insert("sdr_receivers", ((r["id"], r["name"], r["type"], r["url"], r["lat"], r["lng"], r.get("place"), r.get("bands"),
                               r.get("channels"), r.get("snr"), r.get("antenna"), r.get("featured", 0),
                               "kiwisdr-list" if r["type"] == "KiwiSDR" else "receiverbook") for r in load("sdr.json")["receivers"]))

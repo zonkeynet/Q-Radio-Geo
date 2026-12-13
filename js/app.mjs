@@ -1048,7 +1048,10 @@ async function applyLink(p, { justShown = false } = {}) {
         try { await selectedCatalog.ensureStations(); }
         catch { if (selection === radioSelection && mode === 'radio') toast(t('radio.catalogFailed')); return; }
         if (selection !== radioSelection || mode !== 'radio' || catalog !== selectedCatalog || hash !== location.hash) return;
-        const s = selectedCatalog.stations.find(x => x.id === p.get('station'));
+        const requested = p.get('station');
+        const aliases = selectedCatalog.summary.station_aliases || {};
+        const target = Object.hasOwn(aliases, requested) ? aliases[requested] : requested;
+        const s = selectedCatalog.stations.find(x => x.id === target);
         if (s) await selectPlace(catalog.byId.get(s.place_id), s.id, { fly: !hasView });
         return;
     }
