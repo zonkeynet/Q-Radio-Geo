@@ -139,30 +139,30 @@ test('index.html loads the registration script and the CSP allows the worker', (
     assert.match(html, /worker-src 'self'/);
 });
 
-test('activation message extends the service worker lifetime', async () => {
+
+test('ordinary updates ignore legacy activation messages and keep the active release', async () => {
     const {listeners,self}=loadWorker();
-    let finish, task;
-    self.skipWaiting=()=>new Promise(resolve=>{finish=resolve;});
-    listeners.message({data:'qglobe:activate',waitUntil:p=>{task=p;}});
-    assert.equal(typeof task?.then,'function');
-    finish(); await task;
+    let calls=0;
+    self.skipWaiting=async()=>{calls++;};
+    listeners.message({data:'qglobe:activate',waitUntil:()=>{calls++;}});
+    assert.equal(calls,0,'only the emergency kill switch may skip waiting');
 });
-test('waiting worker retries and reloads exactly once after controller changes', async () => {
-    const old={}, timers=[], listeners=new Map();
+test('waiting update announces a restart without activation or forced reload', async () => {
+    const old={}, listeners=new Map(), children=[];
     let posts=0,reloads=0;
-    const waiting={postMessage:()=>posts++}, reg={waiting,active:old};
-    const sw={controller:old,getRegistration:async()=>reg,register:async()=>reg,
-        addEventListener:(k,cb)=>listeners.set(k,cb),removeEventListener:(k)=>listeners.delete(k)};
-    const ctx=vm.createContext({navigator:{serviceWorker:sw},window:{isSecureContext:true},
-        location:{hostname:'localhost',reload:()=>reloads++},document:{baseURI:'http://localhost/'},URL,
-        sessionStorage:{getItem:()=>null,setItem(){}},addEventListener:()=>{},
-        setTimeout:cb=>{timers.push(cb);return timers.length;},clearTimeout:()=>{},
-        PerformanceObserver:class{observe(){}}});
+    const waiting={postMessage:()=>posts++}, reg={waiting,active:old,addEventListener:(k,cb)=>listeners.set(k,cb)};
+    const sw={controller:old,getRegistration:async()=>reg,register:async()=>reg};
+    const box={hidden:true,replaceChildren:(...nodes)=>children.splice(0,children.length,...nodes)};
+    const ctx=vm.createContext({navigator:{serviceWorker:sw,language:'it-IT'},window:{isSecureContext:true},
+        location:{hostname:'localhost',href:'http://localhost/',reload:()=>reloads++},
+        document:{baseURI:'http://localhost/',getElementById:()=>box,createElement:()=>({setAttribute(){}})},URL,
+        addEventListener:()=>{},setTimeout:()=>{},PerformanceObserver:class{observe(){}}});
     vm.runInContext(read('js/sw-register.js'),ctx);
     await Promise.resolve();
-    assert.equal(posts,1);
-    timers.shift()();assert.equal(posts,2);
-    sw.controller={};listeners.get('controllerchange')();
-    for(const cb of timers.splice(0))cb();
-    assert.equal(reloads,1);assert.equal(posts,2);
+    assert.equal(posts,0);
+    assert.equal(reloads,0);
+    assert.equal(box.hidden,false);
+    assert.match(children[0].textContent,/Aggiornamento disponibile/);
+    children[1].onclick();
+    assert.equal(box.hidden,true);
 });
