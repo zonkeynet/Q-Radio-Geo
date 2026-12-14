@@ -1,5 +1,5 @@
 # IPFS mirror of globe.qp1ng.com. On every push to main: packs the site into a CAR (ipfs-car), pins it on Filebase,
-# removes the previous version from the bucket, and points DNSLink (TXT _dnslink.globe.qp1ng.com) at the new CID, so
+# retains current/previous live pins for rollback, and points DNSLink (TXT _dnslink.globe.qp1ng.com) at the new CID, so
 # ipns://globe.qp1ng.com and IPFS gateways serve the latest version.
 #
 # Repository secrets (the same values in Quantum-P1NG, which mirrors qp1ng.com into the same bucket):
@@ -18,6 +18,10 @@ on:
 
 permissions:
   contents: read
+
+defaults:
+  run:
+    shell: bash
 
 concurrency:
   group: ipfs-mirror
@@ -56,8 +60,10 @@ jobs:
           npx --yes ipfs-car@3.1.0 pack ../site --output ../site.car
           cid=$(npx --yes ipfs-car@3.1.0 roots ../site.car)
           echo "cid=$cid" >> "$GITHUB_OUTPUT"
+          printf 'New IPFS root: %s\n' "$cid"
           echo "### IPFS mirror · \`$cid\`" >> "$GITHUB_STEP_SUMMARY"
       - name: Pin on Filebase
+        id: pin
         if: env.HAS_FILEBASE == 'true'
         env:
           CID: ${{ steps.car.outputs.cid }}
@@ -93,31 +99,73 @@ jobs:
             done
             if [ "$pinned" != "$CID" ]; then echo "::error::Filebase pinned '${pinned:-nothing}' ($(jq -c . <<< "$m")), the CAR root is $CID"; exit 1; fi
           fi
-          # Earlier versions of this site leave the bucket, which unpins them (none on the first run).
-          for o in $versions; do
-            if [ "$o" != "$key" ]; then s3 s3 rm "s3://$FILEBASE_BUCKET/$o" --only-show-errors; fi
-          done
+          # Preserve all previous pins until DNSLink has changed and been verified.
+          printf 'key=%s\n' "$key" >> "$GITHUB_OUTPUT"
           echo "- Pinned on Filebase as \`$key\`: https://ipfs.filebase.io/ipfs/$CID/" >> "$GITHUB_STEP_SUMMARY"
       - name: Point DNSLink at the new CID
+        id: dns
         if: env.HAS_FILEBASE == 'true' && env.HAS_DNS == 'true'
         env:
           CID: ${{ steps.car.outputs.cid }}
           CF_DNS_TOKEN: ${{ secrets.CF_DNS_TOKEN }}
           CF_ZONE_ID: ${{ secrets.CF_ZONE_ID }}
         run: |
+          printf '[]\n' > ../ipfs-previous-live-cids.json
           api="https://api.cloudflare.com/client/v4/zones/$CF_ZONE_ID/dns_records"
           cf() { curl -fsS -H "Authorization: Bearer $CF_DNS_TOKEN" -H "Content-Type: application/json" "$@"; }
           for domain in $DNSLINK; do
             name="_dnslink.$domain"
-            ids=$(cf "$api?type=TXT&name=$name" | jq -r '.result[].id')
+            records=$(cf "$api?type=TXT&name=$name")
+            jq -e --arg n "$name" '.success == true and (.result | type == "array") and all(.result[]; .name == $n and .type == "TXT")' <<< "$records" > /dev/null
+            ids=$(jq -r '.result[].id' <<< "$records")
+            previous=$(jq -r '.result[0].content // empty' <<< "$records")
+            if [ -n "$previous" ]; then
+              case "$previous" in
+                dnslink=/ipfs/*) old_cid=${previous#dnslink=/ipfs/} ;;
+                *) echo "::error::Unrecognized existing DNSLink; preserving all pins"; exit 1 ;;
+              esac
+              jq -en --arg cid "$old_cid" '$cid | test("^[A-Za-z0-9]{20,128}$")' > /dev/null
+              jq --arg cid "$old_cid" '. + [$cid] | unique' ../ipfs-previous-live-cids.json > ../ipfs-previous-live-cids.tmp
+              mv ../ipfs-previous-live-cids.tmp ../ipfs-previous-live-cids.json
+            fi
             body=$(jq -nc --arg n "$name" --arg c "dnslink=/ipfs/$CID" '{type: "TXT", name: $n, content: $c, ttl: 300, comment: "IPFS mirror (GitHub Actions)"}')
             case $(echo "$ids" | grep -c .) in
-              0) cf -X POST "$api" --data "$body" > /dev/null ;;
-              1) cf -X PATCH "$api/$ids" --data "$body" > /dev/null ;;
+              0) reply=$(cf -X POST "$api" --data "$body"); jq -e '.success == true' <<< "$reply" > /dev/null ;;
+              1) reply=$(cf -X PATCH "$api/$ids" --data "$body"); jq -e '.success == true' <<< "$reply" > /dev/null ;;
               *) echo "::error::$name has several TXT records: keep one"; exit 1 ;;
             esac
+            verified=$(cf "$api?type=TXT&name=$name")
+            jq -e --arg content "dnslink=/ipfs/$CID" '.success == true and (.result | length) == 1 and .result[0].content == $content' <<< "$verified" > /dev/null
             echo "- DNSLink: \`ipns://$domain\` · https://inbrowser.link/ipns/$domain/ · https://ipfs.filebase.io/ipns/$domain/" >> "$GITHUB_STEP_SUMMARY"
           done
+          echo 'verified=true' >> "$GITHUB_OUTPUT"
+      - name: Keep current and previous live pins before pruning older versions
+        if: env.HAS_FILEBASE == 'true' && env.HAS_DNS == 'true' && steps.dns.outputs.verified == 'true'
+        env:
+          CID: ${{ steps.car.outputs.cid }}
+          CURRENT_KEY: ${{ steps.pin.outputs.key }}
+          FILEBASE_BUCKET: ${{ secrets.FILEBASE_BUCKET }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.FILEBASE_KEY }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.FILEBASE_SECRET }}
+          AWS_DEFAULT_REGION: us-east-1
+        run: |
+          s3() { aws --endpoint-url https://s3.filebase.com "$@"; }
+          meta() { { s3 s3api head-object --bucket "$FILEBASE_BUCKET" --key "$1" --query Metadata --output json 2>/dev/null || echo '{}'; } \
+            | jq -c '(. // {}) | with_entries(.key |= ascii_downcase)'; }
+          versions=$(s3 s3api list-objects-v2 --bucket "$FILEBASE_BUCKET" --prefix "$OBJECT-" --query 'Contents[].Key' --output text | tr '\t' '\n' \
+            | grep -E "^$OBJECT-[0-9a-f]{12}\.car$" || true)
+          inventory='[]'
+          for key in $versions; do
+            cid=$(meta "$key" | jq -r '.cid // empty')
+            inventory=$(jq -c --arg key "$key" --arg cid "$cid" '. + [{key: $key, cid: (if $cid == "" then null else $cid end)}]' <<< "$inventory")
+          done
+          printf '%s\n' "$inventory" > ../ipfs-version-inventory.json
+          python3 scripts/ipfs_versions.py --inventory ../ipfs-version-inventory.json --previous-cids ../ipfs-previous-live-cids.json --current-key "$CURRENT_KEY" --current-cid "$CID" > ../ipfs-retained-versions.json
+          cat ../ipfs-retained-versions.json
+          while IFS= read -r key; do
+            s3 s3 rm "s3://$FILEBASE_BUCKET/$key" --only-show-errors
+          done < <(jq -r '.delete[]' ../ipfs-retained-versions.json)
+          echo "- Retained current/previous live pins: $(jq -c .keep ../ipfs-retained-versions.json)" >> "$GITHUB_STEP_SUMMARY"
       - name: Warm the Filebase gateway (slow on files it has not served yet)
         if: env.HAS_FILEBASE == 'true'
         continue-on-error: true
