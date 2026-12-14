@@ -4,21 +4,89 @@ on:
     branches: [main]
     paths:
       - 'js/**'
+      - 'assets/**'
+      - 'vendor/**'
+      - 'index.html'
+      - 'app-config.json'
+      - 'manifest.webmanifest'
       - 'sw.js'
+      - 'sw-manifest.json'
       - 'scripts/**'
+      - 'tests/**'
       - 'data/**'
-      - 'scripts/build_tv.mjs'
-      - 'scripts/build_news.mjs'
+      - 'db/**'
       - '.github/workflows/media-refresh.yml'
   workflow_dispatch:
+    inputs:
+      mode:
+        description: Verify the frozen candidate, or explicitly generate a new media candidate
+        type: choice
+        default: verify
+        options: [verify, refresh]
 permissions:
   contents: read
-  actions: read
+defaults:
+  run:
+    shell: bash
 concurrency:
-  group: media-refresh-${{ github.ref }}
+  group: media-refresh-${{ github.ref }}-${{ github.event_name }}-${{ inputs.mode || 'verify' }}
   cancel-in-progress: true
 jobs:
   validate:
+    name: Verify frozen media candidate
+    if: github.event_name == 'pull_request' || inputs.mode == 'verify'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 22
+      - name: Verify original release hashes and SQLite against JSON
+        run: |
+          python3 scripts/test_media_release.py
+          python3 scripts/verify_media_release.py > "$RUNNER_TEMP/qglobe-media-before.json"
+      - name: Catalog, app contract and service worker regressions
+        run: |
+          node --check scripts/build_catalog.mjs
+          node --check scripts/build_tv.mjs
+          node --check scripts/build_news.mjs
+          node --test scripts/test_stations.mjs scripts/test_directory.mjs scripts/test_reconcile_radio.mjs scripts/test_sw.mjs scripts/test_size_budget.mjs scripts/test_native_app.mjs tests/news/place.test.mjs tests/news/sign.test.mjs | tee "$RUNNER_TEMP/qglobe-media-unit.tap"
+      - name: Install browser test runner
+        run: |
+          npm install --prefix "$RUNNER_TEMP/qglobe-browser" --no-save --ignore-scripts --no-audit --no-fund playwright@1.58.2
+          "$RUNNER_TEMP/qglobe-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Offline and service worker regression on temporary site copies
+        id: offline
+        env:
+          CODEX_PRIMARY_RUNTIME_NODE_MODULES: ${{ runner.temp }}/qglobe-browser
+        run: node scripts/test_sw_browser.mjs | tee "$RUNNER_TEMP/qglobe-media-offline.log"
+      - name: Browser smoke regression
+        if: success() || steps.offline.conclusion == 'failure'
+        env:
+          CODEX_PRIMARY_RUNTIME_NODE_MODULES: ${{ runner.temp }}/qglobe-browser
+        run: node scripts/test_smoke_browser.mjs | tee "$RUNNER_TEMP/qglobe-media-browser.log"
+      - name: Confirm the frozen release stayed unchanged
+        if: always()
+        run: |
+          python3 scripts/verify_media_release.py > "$RUNNER_TEMP/qglobe-media-after.json"
+          git diff --exit-code
+      - name: Save verification evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: qglobe-frozen-media-verification
+          if-no-files-found: error
+          retention-days: 7
+          path: |
+            ${{ runner.temp }}/qglobe-media-*.json
+            ${{ runner.temp }}/qglobe-media-*.tap
+            ${{ runner.temp }}/qglobe-media-*.log
+  refresh:
+    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'refresh'
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
@@ -47,34 +115,7 @@ jobs:
         run: |
           node -e 'const n=require("./out/news.json"); for(const f of n.feeds) console.log(f.name, f.error || f.n);'
           git status --short
-      - name: Reuse the reconciled snapshot from the previous browser-only failure
-        id: radio_candidate
-        if: github.event_name == 'pull_request' && github.event.pull_request.number == 2 && github.event.pull_request.head.repo.full_name == github.repository
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          echo 'reused=false' >> "$GITHUB_OUTPUT"
-          old=76d484f0ca8c11a5e1a0be42ec4943b13ddb1ec7
-          if ! git merge-base --is-ancestor "$old" HEAD || ! git diff --quiet "$old" HEAD -- data scripts/build_catalog.mjs scripts/reconcile_radio.mjs scripts/probe_radio.mjs scripts/stations_format.mjs js/catalog.mjs; then exit 0; fi
-          run=49144398138
-          artifact=16690546740
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" | jq -e --arg h "$old" --arg r "$GITHUB_REPOSITORY" '.head_sha==$h and .head_repository.full_name==$r and .workflow_id==451330042 and .status=="completed" and .event=="pull_request" and any(.pull_requests[]; .number==2)' >/dev/null
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs" | jq -e 'any(.jobs[]; .name=="validate" and any(.steps[]; .name=="Rebuild radio catalog in isolated directory" and .conclusion=="success") and any(.steps[]; .name=="Rebuild and test release candidate" and .conclusion=="success") and any(.steps[]; .name=="Check SQLite integrity and exact radio counts" and .conclusion=="success"))' >/dev/null
-          metadata=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$artifact")
-          if jq -e '.expired==true' <<< "$metadata" >/dev/null; then exit 0; fi
-          jq -e --arg h "$old" --argjson run "$run" '.name=="qglobe-media-candidate" and .expired==false and .digest=="sha256:1af9efeda0b709b256f3c046d28fbf6829199ce2d16499ed994fcb7f3f121ed0" and .workflow_run.id==$run and .workflow_run.head_sha==$h' <<< "$metadata" >/dev/null
-          archive="$RUNNER_TEMP/radio-candidate.zip"
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$artifact/zip" > "$archive"
-          echo '1af9efeda0b709b256f3c046d28fbf6829199ce2d16499ed994fcb7f3f121ed0  '"$archive" | sha256sum -c -
-          mkdir -p out/radio
-          for f in radio/stations.json radio/places.json radio/countries.json radio/summary.json radio-reconciliation.json; do
-            unzip -p "$archive" "$f" > "out/$f"
-            test -s "out/$f"
-          done
-          echo 'reused=true' >> "$GITHUB_OUTPUT"
       - name: Rebuild radio catalog in isolated directory
-        if: steps.radio_candidate.outputs.reused != 'true'
         run: |
           mkdir -p out/radio
           node scripts/build_catalog.mjs --refresh-radio true --out out/radio

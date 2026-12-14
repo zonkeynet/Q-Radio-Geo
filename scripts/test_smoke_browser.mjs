@@ -37,7 +37,10 @@ const AUTOMATIC = new Set(['gibs.earthdata.nasa.gov', 'raw.githubusercontent.com
 const VARIANTS = [['site', '/'], ['app', '/?app=1'], ['mirror', `${MIRROR}/`]].filter(([name]) => !process.env.SMOKE_ONLY || process.env.SMOKE_ONLY === name);
 
 const server = await startServer({ root });
-const browser = await chromium.launch({ headless: true, args: ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'],
+// Some Windows headless drivers reclaim the WebGL context during the texture checks.
+// Opt in to software WebGL for an isolated test run; the page and its security policy stay unchanged.
+const softwareGL = process.env.QGLOBE_SOFTWARE_WEBGL === '1' ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : [];
+const browser = await chromium.launch({ headless: true, args: ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1', ...softwareGL],
     executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined) });
 /** A YouTube live record added to the viewable webcams (the catalogue has none yet): schema 3 columns, value tables. */
 const STREAM = { id: 'yt-smoke', provider: 'smoke', name: 'Harbour live (test)', lat: 41.9, lng: 12.5, country: 'IT', region: 'Lazio', format: 'youtube',
