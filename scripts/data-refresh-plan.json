@@ -1,0 +1,161 @@
+{
+  "schema_version": 1,
+  "policy": "candidate-only",
+  "groups": {
+    "rapid": {
+      "interval_hours": 3,
+      "datasets": [
+        "fires",
+        "tor"
+      ]
+    },
+    "daily": {
+      "interval_hours": 24,
+      "datasets": [
+        "internet",
+        "sdr",
+        "navigation"
+      ]
+    },
+    "weekly": {
+      "interval_hours": 168,
+      "datasets": [
+        "repeaters",
+        "migration",
+        "conflict",
+        "embassies",
+        "wifi"
+      ]
+    }
+  },
+  "datasets": {
+    "fires": {
+      "path": "data/fires.json",
+      "source": "NASA FIRMS NOAA-20/21",
+      "stale_hours": 8,
+      "mode": "implemented"
+    },
+    "tor": {
+      "path": "data/tor.json",
+      "source": "Tor Metrics Onionoo",
+      "stale_hours": 6,
+      "mode": "implemented"
+    },
+    "internet": {
+      "path": "data/internet.json",
+      "source": "OONI aggregation (30-day UTC window)",
+      "stale_hours": 48,
+      "mode": "implemented"
+    },
+    "sdr": {
+      "path": "data/sdr.json",
+      "source": "Receiverbook and KiwiSDR",
+      "stale_hours": 72,
+      "mode": "planned-review"
+    },
+    "navigation": {
+      "path": "data/aviation.json",
+      "additional_paths": [
+        "data/maritime.json"
+      ],
+      "source": "OurAirports / NGA",
+      "stale_hours": 168,
+      "mode": "planned-review"
+    },
+    "repeaters": {
+      "path": "data/repeaters.json",
+      "source": "Hearham / Open Repeater",
+      "stale_hours": 336,
+      "mode": "planned-review"
+    },
+    "migration": {
+      "path": "data/migration.json",
+      "source": "IOM Missing Migrants Project",
+      "stale_hours": 336,
+      "mode": "implemented"
+    },
+    "conflict": {
+      "path": "data/conflict.json",
+      "source": "UCDP GED/candidate releases",
+      "stale_hours": 840,
+      "mode": "implemented"
+    },
+    "embassies": {
+      "path": "data/embassies.json",
+      "source": "OpenStreetMap",
+      "stale_hours": 720,
+      "mode": "manual-review"
+    },
+    "wifi": {
+      "path": "data/wifi.json",
+      "source": "OpenStreetMap",
+      "stale_hours": 720,
+      "mode": "manual-review"
+    },
+    "security": {
+      "path": "data/security.json",
+      "source": "OpenStreetMap",
+      "stale_hours": 720,
+      "mode": "manual-review"
+    },
+    "surveillance": {
+      "path": "data/surveillance/index.json",
+      "source": "OpenStreetMap",
+      "stale_hours": 720,
+      "mode": "manual-review"
+    },
+    "radio": {
+      "path": "data/stations.json",
+      "source": "Radio Browser",
+      "stale_hours": 72,
+      "mode": "existing-media-pipeline"
+    },
+    "tv": {
+      "path": "data/tv.json",
+      "source": "Public TV streams",
+      "stale_hours": 72,
+      "mode": "existing-media-pipeline"
+    },
+    "webcams": {
+      "path": "data/webcams-live.json",
+      "additional_paths": [
+        "data/webcams.json"
+      ],
+      "source": "Public webcam providers",
+      "stale_hours": 168,
+      "mode": "planned-review"
+    },
+    "news": {
+      "path": "news-data/news.json",
+      "source": "RSS",
+      "stale_hours": 2,
+      "mode": "existing-news-pipeline"
+    },
+    "earthquakes": {
+      "source": "USGS",
+      "mode": "existing-client-live"
+    },
+    "disasters": {
+      "source": "GDACS",
+      "mode": "existing-client-live"
+    },
+    "natural_events": {
+      "source": "NASA EONET",
+      "mode": "existing-client-live"
+    },
+    "outages": {
+      "source": "IODA",
+      "mode": "existing-client-live"
+    },
+    "qcast": {
+      "source": "Nostr public events",
+      "mode": "existing-client-live"
+    }
+  },
+  "notes": [
+    "Intervals are targets, not source guarantees.",
+    "Only implemented datasets are scheduled in the initial candidate workflow. Other catalogues need separate validation and policy review before automation.",
+    "No direct push to main, no automatic promotion, no changes to Android origin policy.",
+    "Keep static and live data lifecycles independent; do not rebuild the frozen legacy SQLite database automatically."
+  ]
+}

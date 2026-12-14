@@ -244,7 +244,7 @@ def main():
                                   m.get("ch"), m.get("cause"), m.get("cc"), m.get("place"), m.get("origin"), m.get("src"), m.get("url"), m.get("q"),
                                   m.get("type", "Incident"), m["lat"], m["lng"], "iom-mmp") for m in load("migration.json")["items"]))
     insert("thermal_anomalies", ((f["t"], f["lat"], f["lng"], f["bt"], f["frp"], "high" if f["c"] == "h" else "nominal",
-                                  "day" if f["dn"] == "D" else "night", "NOAA-20" if f["s"] == "J" else "Suomi NPP", f.get("host"), "firms")
+                                  "day" if f["dn"] == "D" else "night", {"J":"NOAA-20","J2":"NOAA-21","N":"Suomi NPP"}.get(f["s"],"VIIRS"), f.get("host"), "firms")
                                  for f in load("fires.json")["items"]))
     insert("conflict_events", ((c["id"], c["d"], c.get("d2"), c["kind"], c["conflict"], c["a"], c["b"], c["best"], c.get("civ"),
                                 c.get("place"), c.get("adm"), c["cc"], c["lat"], c["lng"], c["prec"], "ucdp") for c in load("conflict.json")["items"]))
