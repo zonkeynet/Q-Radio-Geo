@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-10-13T13:06:27.871Z",
+ "generated_at": "2026-12-14T02:08:16.616Z",
  "source": "Stream index: iptv-org (public domain); streams from the broadcasters",
  "channels": [
   {
@@ -136,6 +136,15 @@
    "owner": "news agency (Thomson Reuters)",
    "url": "https://amg00453-reuters-amg00453c1-rakuten-uk-2110.playouts.now.amagi.tv/playlist/amg00453-reuters-reuters-rakutenuk/playlist.m3u8",
    "quality": "1080p"
+  },
+  {
+   "id": "livenowfromfox-us",
+   "name": "LiveNOW from FOX",
+   "lang": "en",
+   "cc": "US",
+   "owner": "private (Fox)",
+   "url": "https://amg00488-foxdigital-livenowbyfox-lgus-y0a81.amagi.tv/playlist/amg00488-foxdigital-livenowbyfox-lgus/playlist.m3u8",
+   "quality": "720p"
   },
   {
    "id": "abcnews-au",
@@ -332,7 +341,7 @@
    "lang": "es",
    "cc": "ES",
    "owner": "Spanish public broadcaster",
-   "url": "https://ztnr.rtve.es/ztnr/1694255.m3u8",
+   "url": "https://rtvelivestream.rtve.es/rtvesec/24h/24h_main_dvr.m3u8",
    "quality": "720p"
   },
   {
