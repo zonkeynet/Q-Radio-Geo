@@ -89,6 +89,7 @@ export default {
     "search.noneFor": "Nessun risultato per «{q}»",
     "search.noneHint": "Controlla l’ortografia o prova una città, un paese o un altro livello.",
     "search.clear": "Cancella la ricerca",
+    "radio.catalogFailed": "Il catalogo radio non è disponibile ora. Tocca di nuovo per riprovare.",
     "search.failed": "La ricerca non è disponibile ora. Riprova.",
     "search.scope": "Cerca in",
     "search.scope.all": "Tutto",

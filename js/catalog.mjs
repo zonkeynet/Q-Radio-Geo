@@ -51,15 +51,42 @@ export function expandStations(json) {
     return stations;
 }
 export class Catalog {
-    constructor(places, stations, countries, summary) {
-        this.places = places; this.stations = stations; this.countries = countries; this.summary = summary;
+    constructor(places, stations, countries, summary, stationLoader = null) {
+        this.places = places; this.countries = countries; this.summary = summary;
         this.byId = new Map(places.map(p => [p.id, p]));
         this.byPlace = new Map(); this.pending = new Map(); this.sequence = 0;
+        this.stationLoader = stationLoader;
+        this.stationLoad = null;
+        this.setStations(stations || []);
+    }
+    get stationCount() { return this.stationLoader ? this.summary.stations : this.stations.length; }
+    setStations(stations) {
+        this.stations = stations;
+        this.byPlace.clear();
+        this.fallbackIndex = null;
         for (const s of stations) {
             if (!this.byPlace.has(s.place_id)) this.byPlace.set(s.place_id, []);
             this.byPlace.get(s.place_id).push(s);
         }
         for (const group of this.byPlace.values()) group.sort((a, b) => a.title.localeCompare(b.title));
+    }
+    /** One shared global download, only when needed. A failure is retryable; never expose a partial catalogue. */
+    ensureStations() {
+        if (this.destroyed) return Promise.reject(new Error('Catalogue closed'));
+        if (!this.stationLoader) return Promise.resolve(this.stations);
+        this.stationLoad ??= Promise.resolve().then(() => this.stationLoader()).then(json => {
+            if (this.destroyed) throw new Error('Catalogue closed');
+            const stations = expandStations(json);
+            if (!stations || stations.length !== this.summary.stations
+                || (json?.generated_at && this.summary.generated_at && json.generated_at !== this.summary.generated_at)
+                || stations.some(s => !s || !this.byId.has(s.place_id) || typeof s.title !== 'string' || typeof s.id !== 'string' || typeof s.stream_url !== 'string'))
+                throw new Error('Invalid or mixed-version station catalogue');
+            this.setStations(stations);
+            this.stationLoader = null;
+            this.initializeSearch();
+            return stations;
+        }).finally(() => { this.stationLoad = null; });
+        return this.stationLoad;
     }
     async initializeSearch() {
         try {
@@ -83,7 +110,9 @@ export class Catalog {
         for (const p of this.pending.values()) { clearTimeout(p.timer); p.reject(new Error('Worker terminated')); }
         this.pending.clear();
     }
-    search(query, type) {
+    async search(query, type) {
+        await this.ensureStations();
+        if (this.destroyed) throw new Error('Catalogue closed');
         if (!this.worker) {
             this.fallbackIndex ??= createIndex(this.places, this.stations, this.countries);
             return Promise.resolve(searchIndex(this.fallbackIndex, query, type));
@@ -100,5 +129,5 @@ export class Catalog {
     }
     // Cities first, then the approximate (region / country-wide) groups.
     countryPlaces(name) { return this.places.filter(p => p.country === name).sort((a, b) => Boolean(a.loc) - Boolean(b.loc) || b.count - a.count); }
-    destroy() { this.failWorker(); }
+    destroy() { this.destroyed = true; this.failWorker(); }
 }

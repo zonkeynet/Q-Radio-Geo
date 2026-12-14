@@ -89,6 +89,7 @@ export default {
     "search.noneFor": "No results for “{q}”",
     "search.noneHint": "Check the spelling, or try a city, a country or another layer.",
     "search.clear": "Clear the search",
+    "radio.catalogFailed": "The radio catalogue is not available right now. Tap again to retry.",
     "search.failed": "Search is not available right now. Try again.",
     "search.scope": "Search in",
     "search.scope.all": "All",

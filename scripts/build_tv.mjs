@@ -19,6 +19,13 @@ const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML,
 
 // [iptv-org channel, feed (or ''), display name, language, country, who runs it, broadcaster's own stream hosts]
 const CHANNELS = [
+    ['FranceInfo.fr', '', 'Franceinfo', 'fr', 'FR', 'French public broadcaster', /(^|\.)france\.tv$/],
+    ['RaiNews24.it', '', 'Rai News 24', 'it', 'IT', 'Italian public broadcaster', /(^|\.)rai\.it$/],
+    ['RTP3.pt', '', 'RTP 3', 'pt', 'PT', 'Portuguese public broadcaster', /(^|\.)rtp\.pt$/],
+    ['CT24.cz', '', 'ČT24', 'cs', 'CZ', 'Czech public broadcaster', /(^|\.)ceskatelevize\.cz$/],
+    ['TVPInfo.pl', '', 'TVP Info', 'pl', 'PL', 'Polish public broadcaster', /(^|\.)tvp\.pl$/],
+    ['ERTNews.gr', '', 'ERT News', 'el', 'GR', 'Greek public broadcaster', /(^|\.)ert\.gr$/],
+    ['RTENews.ie', '', 'RTÉ News', 'en', 'IE', 'Irish public broadcaster', /(^|\.)rte\.ie$/],
     ['France24.fr', 'English', 'France 24 English', 'en', 'FR', 'French public broadcaster', /\.france24\.com$/],
     ['DW.de', 'English', 'DW News', 'en', 'DE', 'German public broadcaster', /^dwamdstream\d+\.akamaized\.net$/],
     ['AlJazeera.qa', 'English', 'Al Jazeera English', 'en', 'QA', 'funded by the State of Qatar', /\.getaj\.net$/],

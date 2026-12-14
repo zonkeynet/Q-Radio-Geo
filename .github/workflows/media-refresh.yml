@@ -1,0 +1,187 @@
+name: Validate media refresh
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'js/**'
+      - 'assets/**'
+      - 'vendor/**'
+      - 'index.html'
+      - 'app-config.json'
+      - 'manifest.webmanifest'
+      - 'sw.js'
+      - 'sw-manifest.json'
+      - 'scripts/**'
+      - 'tests/**'
+      - 'data/**'
+      - 'db/**'
+      - '.github/workflows/media-refresh.yml'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Verify the frozen candidate, or explicitly generate a new media candidate
+        type: choice
+        default: verify
+        options: [verify, refresh]
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash
+concurrency:
+  group: media-refresh-${{ github.ref }}-${{ github.event_name }}-${{ inputs.mode || 'verify' }}
+  cancel-in-progress: true
+jobs:
+  validate:
+    name: Verify frozen media candidate
+    if: github.event_name == 'pull_request' || inputs.mode == 'verify'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 22
+      - name: Verify original release hashes and SQLite against JSON
+        run: |
+          python3 scripts/test_media_release.py
+          python3 scripts/test_ipfs_versions.py
+          python3 scripts/verify_media_release.py > "$RUNNER_TEMP/qglobe-media-before.json"
+      - name: Catalog, app contract and service worker regressions
+        run: |
+          node --check scripts/build_catalog.mjs
+          node --check scripts/build_tv.mjs
+          node --check scripts/build_news.mjs
+          node --test scripts/test_stations.mjs scripts/test_directory.mjs scripts/test_reconcile_radio.mjs scripts/test_sw.mjs scripts/test_size_budget.mjs scripts/test_native_app.mjs tests/news/place.test.mjs tests/news/sign.test.mjs | tee "$RUNNER_TEMP/qglobe-media-unit.tap"
+      - name: Install browser test runner
+        run: |
+          npm install --prefix "$RUNNER_TEMP/qglobe-browser" --no-save --ignore-scripts --no-audit --no-fund playwright@1.58.2
+          "$RUNNER_TEMP/qglobe-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Offline and service worker regression on temporary site copies
+        id: offline
+        env:
+          CODEX_PRIMARY_RUNTIME_NODE_MODULES: ${{ runner.temp }}/qglobe-browser
+        run: node scripts/test_sw_browser.mjs | tee "$RUNNER_TEMP/qglobe-media-offline.log"
+      - name: Browser smoke regression
+        if: success() || steps.offline.conclusion == 'failure'
+        env:
+          CODEX_PRIMARY_RUNTIME_NODE_MODULES: ${{ runner.temp }}/qglobe-browser
+        run: node scripts/test_smoke_browser.mjs | tee "$RUNNER_TEMP/qglobe-media-browser.log"
+      - name: Confirm the frozen release stayed unchanged
+        if: always()
+        run: |
+          python3 scripts/verify_media_release.py > "$RUNNER_TEMP/qglobe-media-after.json"
+          git diff --exit-code
+      - name: Save verification evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: qglobe-frozen-media-verification
+          if-no-files-found: error
+          retention-days: 7
+          path: |
+            ${{ runner.temp }}/qglobe-media-*.json
+            ${{ runner.temp }}/qglobe-media-*.tap
+            ${{ runner.temp }}/qglobe-media-*.log
+  refresh:
+    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'refresh'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 22
+      - name: Check existing catalog and generators
+        run: |
+          node --check scripts/build_catalog.mjs
+          node --check scripts/build_tv.mjs
+          node --check scripts/build_news.mjs
+          node --test scripts/test_stations.mjs scripts/test_directory.mjs scripts/test_reconcile_radio.mjs
+          node --test tests/news/place.test.mjs tests/news/sign.test.mjs
+      - name: Validate RSS and TV candidates
+        run: |
+          mkdir -p out
+          node scripts/build_news.mjs --out out/news.json
+          node scripts/check_news.mjs out/news.json
+          node scripts/build_tv.mjs --out out/tv.json
+          node -e 'const a=require("./out/tv.json"); if (!a.channels.length) process.exit(1); console.log("Playable TV:",a.channels.length)'
+      - name: Report without publishing
+        run: |
+          node -e 'const n=require("./out/news.json"); for(const f of n.feeds) console.log(f.name, f.error || f.n);'
+          git status --short
+      - name: Rebuild radio catalog in isolated directory
+        run: |
+          mkdir -p out/radio
+          node scripts/build_catalog.mjs --refresh-radio true --out out/radio
+          node scripts/reconcile_radio.mjs data out/radio out/radio-reconciliation.json
+          node --input-type=module -e 'import {readFileSync} from "node:fs"; import {expandStations} from "./js/catalog.mjs"; const read=p=>JSON.parse(readFileSync(p,"utf8")); const old=expandStations(read("data/stations.json")), next=expandStations(read("out/radio/stations.json")); if(!next || next.length<30000) throw Error("Incomplete radio catalog"); const ids=new Set(next.map(s=>s.id)); console.log("Old:",old.length,"New:",next.length,"Missing previous IDs:",old.filter(s=>!ids.has(s.id)).length); console.log("Mitology:",next.filter(s=>/mitology/i.test(s.title)));'
+      - name: Verify reconciled radio snapshot
+        run: |
+          node --input-type=module -e 'import assert from "node:assert/strict"; import {readFileSync} from "node:fs"; import {expandStations} from "./js/catalog.mjs"; const read=p=>JSON.parse(readFileSync(p,"utf8")); const s=read("out/radio/summary.json"), p=read("out/radio/stations.json"), rows=expandStations(p), report=read("out/radio-reconciliation.json"); assert.ok(rows.length>=30000); assert.equal(p.generated_at,s.generated_at); assert.equal(rows.length,s.stations); assert.equal(report.final,rows.length); assert.equal(report.missing_previous_ids,report.aliases.length+report.unavailable.length); console.log("Reconciled radio rows:",rows.length); console.log("Curated outcomes:",report.curated);'
+      - name: Rebuild and test release candidate
+        run: |
+          cp out/radio/{stations,places,countries,summary}.json data/
+          cp out/tv.json data/tv.json
+          python3 scripts/build_db.py
+          node scripts/build_sw.mjs
+          node --test scripts/test_stations.mjs scripts/test_directory.mjs scripts/test_sw.mjs scripts/test_size_budget.mjs scripts/test_native_app.mjs
+          git status --short
+      - name: Check SQLite integrity and exact radio counts
+        run: |
+          python3 - <<'PY'
+          import sqlite3, json
+          with open('data/summary.json', encoding='utf-8') as f: summary=json.load(f)
+          with sqlite3.connect('db/qp1ng.sqlite') as db:
+              assert db.execute('PRAGMA integrity_check').fetchall()==[('ok',)]
+              assert db.execute('SELECT COUNT(*) FROM radio_stations').fetchone()[0]==summary['stations']
+              assert db.execute('SELECT COUNT(*) FROM radio_places').fetchone()[0]==summary['places']
+              assert db.execute('SELECT COUNT(*) FROM radio_stations s LEFT JOIN radio_places p ON s.place_id=p.id WHERE p.id IS NULL').fetchone()[0]==0
+          PY
+      - name: Install browser test runner
+        run: |
+          npm install --prefix "$RUNNER_TEMP/qglobe-browser" --no-save --ignore-scripts playwright@1.58.2
+          "$RUNNER_TEMP/qglobe-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Offline and service worker regression
+        id: offline
+        env:
+          CODEX_PRIMARY_RUNTIME_NODE_MODULES: ${{ runner.temp }}/qglobe-browser
+        run: node scripts/test_sw_browser.mjs
+      - name: Browser smoke regression
+        if: success() || steps.offline.conclusion == 'failure'
+        env:
+          CODEX_PRIMARY_RUNTIME_NODE_MODULES: ${{ runner.temp }}/qglobe-browser
+        run: node scripts/test_smoke_browser.mjs
+      - name: Assemble tested release
+        run: |
+          mkdir -p out/release/data out/release/db
+          cp data/{stations,places,countries,summary,tv}.json out/release/data/
+          cp db/qp1ng.sqlite.gz out/release/db/
+          cp sw-manifest.json sw.js index.html out/release/
+          cd out/release
+          sha256sum data/{stations,places,countries,summary,tv}.json db/qp1ng.sqlite.gz sw-manifest.json sw.js index.html > SHA256SUMS
+      - name: Save tested release
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: qglobe-tested-release
+          if-no-files-found: error
+          retention-days: 7
+          path: out/release/
+      - name: Save generated candidate files
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: qglobe-media-candidate
+          if-no-files-found: warn
+          retention-days: 7
+          path: |
+            out/radio/
+            out/tv.json
+            out/news.json
+            out/radio-reconciliation.json

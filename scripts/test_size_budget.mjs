@@ -18,7 +18,7 @@ const PAGE = ['index.html', 'js/app.mjs', ...[...html.matchAll(/<(?:link|script)
 // The data each first view loads (js/app.mjs loadCatalog() for radio, the layer's dataUrl otherwise), and the file sizes
 // for the loading row's numbers (sw-manifest.json, read once by js/net.mjs).
 const VIEWS = {
-    default: ['app-config.json', 'sw-manifest.json', 'data/places.json', 'data/stations.json', 'data/countries.json', 'data/summary.json'],
+    default: ['app-config.json', 'sw-manifest.json', 'data/places.json', 'data/countries.json', 'data/summary.json'],
     webcams: ['app-config.json', 'sw-manifest.json', 'data/webcams-live.json']
 };
 // Budgets: about 10% over the figures of 2026-11-14 (gzip level 6, like GitHub Pages): default view 42 files,
@@ -32,6 +32,8 @@ const BUDGET = {
     webcams: { files: 48, gzipBytes: 1_900_000 },
     texture: { bytes: 330_000 } // the default theme's bundled texture (images are not compressed), when map imagery is unreachable
 };
+// Full catalogue is deliberately deferred, but still has its own measured transfer budget.
+const STATIONS_BUDGET = 2_500_000;
 const gz = p => gzipSync(read(p), { level: 6 }).length;
 const startup = view => [...new Set([...PAGE, ...VIEWS[view]])];
 
@@ -51,6 +53,14 @@ for (const view of Object.keys(VIEWS)) {
         assert.ok(bytes <= BUDGET[view].gzipBytes, `${bytes} bytes gzip`);
     });
 }
+
+test('deferred global stations file stays within its own transfer budget', () => {
+    const bytes = gz('data/stations.json');
+    console.log(`     stations on demand: ${bytes} bytes gzip (budget ${STATIONS_BUDGET})`);
+    assert.ok(bytes <= STATIONS_BUDGET, `${bytes} bytes gzip`);
+    assert.ok(!VIEWS.default.includes('data/stations.json'));
+    assert.match(text('js/app.mjs'), /\(\) => loadJSON\('data\/stations\.json'\)/);
+});
 
 test('the bundled default texture stays within its budget (largest variant a browser may load)', async () => {
     const { textureFile } = await import('../js/globe.mjs').catch(() => ({}));

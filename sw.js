@@ -10,17 +10,17 @@
  * and media, requests with an Authorization header, requests with a query string, the db/
  * downloads and any file not in the manifest: those go to the network as without it.
  * Versions: every publication is a new worker (MANIFEST_HASH changes). It installs in the background, copying unchanged
- * files from the previous version and fetching only those whose hash changed, and takes over once no page of the
- * old version is open, or at the start of a reloaded page (js/sw-register.js). A page never mixes two publications:
+ * files from the previous version and fetching only those whose hash changed. Ordinary updates take over only once
+ * all pages of the old version close; the registration script announces a waiting update. A page must not mix two publications:
  * it is served by one worker, from one manifest. The page itself comes from the kept copy at once (stale while
  * revalidate): at every start the browser fetches sw.js from the network, and a newer publication installs then and
- * serves the next start. Without a kept copy, the network; offline without one, a short notice.
+ * serves the next visit after all old tabs close. A missing versioned file is fetched only if its bytes match; otherwise a short notice or retryable 503 is returned.
  *
  * Kill switch: set ENABLED to false and publish. At its next visit every browser that has a Q-Globe worker installs
  * this version, which deletes the Q-Globe caches, unregisters itself and reloads the open pages from the network. */
 'use strict';
 const ENABLED = true;
-const MANIFEST_HASH = '4046c178be9893da'; // scripts/build_sw.mjs
+const MANIFEST_HASH = 'fba56404f709d1c8'; // scripts/build_sw.mjs
 
 const PREFIX = 'qglobe-';
 const SHELL = `${PREFIX}shell-${MANIFEST_HASH}`, DATA = `${PREFIX}data`, TILES = `${PREFIX}tiles`, META = `${PREFIX}meta`;
@@ -44,7 +44,7 @@ const opened = {};
 const open = name => (opened[name] ??= caches.open(name));
 
 let manifestLoad = null;
-/** This version's manifest, stored with its shell; null if the browser has dropped the cache (everything then passes). */
+/** This version's manifest, stored with its shell; null if the browser has dropped the cache. */
 function manifest() {
     manifestLoad ??= caches.open(SHELL).then(c => c.match(at('sw-manifest.json'))).then(r => r ? r.json() : null).catch(() => null)
         .then(m => { if (!m) manifestLoad = null; return m; });
@@ -159,9 +159,9 @@ async function selfDestruct() {
     for (const client of await self.clients.matchAll({ type: 'window' })) client.navigate(client.url).catch(() => {});
 }
 self.addEventListener('activate', event => event.waitUntil(ENABLED ? activate() : selfDestruct()));
-// A page that starts while this version waits asks it to take over, then reloads (js/sw-register.js).
+// Never force an ordinary update into a live page (including older clients sending
+// qglobe:activate). Only the explicit emergency kill switch bypasses the native lifecycle.
 self.addEventListener('message', event => {
-    if (ENABLED && event.data === 'qglobe:activate') self.skipWaiting();
     if (event.data === 'qglobe:version') event.source?.postMessage({ kind: 'qglobe:version', version: MANIFEST_HASH, enabled: ENABLED });
 });
 
@@ -180,9 +180,17 @@ const offline = () => new Response('<!doctype html><html lang="en"><meta charset
  * browser checks sw.js on every start meanwhile, so a newer publication installs now and opens at the next start. */
 async function navigate(event) {
     const copy = await (await open(SHELL)).match(at('index.html'));
-    return copy || fetch(event.request).catch(offline);
+    if (copy) return copy;
+    try {
+        const entry = (await manifest())?.files['index.html'];
+        if (entry) return await fetchVerified('index.html', entry);
+    } catch { /* never mix a new HTML page with the old worker */ }
+    return offline();
 }
 
+const versionUnavailable = () => new Response('This publication is not available. Close all Q-Globe tabs and reopen when online.', {
+    status: 503, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }
+});
 const fits = (name, bytes) => bytes <= LIMITS[name].entry;
 async function room(bytes) {
     try { const { usage, quota } = await navigator.storage.estimate(); return quota - usage > bytes * 3; } catch { return false; }
@@ -219,12 +227,14 @@ async function respond(event, path) {
         loadMeta().then(t => { if (t[name]?.[url]) { t[name][url][1] = Date.now(); saveMetaSoon(); } });
         return copy;
     }
-    const m = await manifest(), entry = m?.files[path];
+    const m = await manifest();
+    if (!m) return versionUnavailable();
+    const entry = m.files[path];
     if (!entry) return fetch(event.request);
     // Not kept yet: this publication's file. The browser's cache may still hold another publication's copy for a few
     // minutes after an update: fetchVerified takes the server's then, so a page never gets data of another version.
     let fresh;
-    try { fresh = await fetchVerified(path, entry); } catch { return fetch(event.request); } // as without the worker
+    try { fresh = await fetchVerified(path, entry); } catch { return versionUnavailable(); }
     m.inShell ??= new Set(m.shell);
     if (!m.inShell.has(path) && fits(name, entry[1])) event.waitUntil(keep(name, url, entry[1], fresh.clone()));
     return fresh;
@@ -243,6 +253,6 @@ self.addEventListener('fetch', event => {
     }
     // Whatever the request's cache mode (a reload asks no-cache): the page gets the files of its own version.
     if (new URL(request.url).search || !IN_SCOPE.test(path) || ['audio', 'video', 'track'].includes(request.destination)) return;
-    // Any failure of the kept copy (storage error, dropped cache) falls back to the network, as without the worker.
-    event.respondWith(respond(event, path).catch(() => fetch(request)));
+    // Do not hand a controlled old page unchecked bytes from a newer release.
+    event.respondWith(respond(event, path).catch(versionUnavailable));
 });

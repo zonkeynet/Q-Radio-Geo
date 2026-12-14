@@ -55,7 +55,7 @@ function loadWorker(scope = 'https://globe.qp1ng.com/', source = read('sw.js')) 
             respondWith: p => { responded = true; p.catch?.(() => {}); }, waitUntil: () => {}, preloadResponse: Promise.resolve(undefined) });
         return responded;
     };
-    return { listeners, handled };
+    return { listeners, handled, self };
 }
 
 test('the worker answers only same-origin GETs of the globe’s own files', () => {
@@ -137,4 +137,32 @@ test('index.html loads the registration script and the CSP allows the worker', (
     const html = read('index.html');
     assert.match(html, /<script defer src="\.\/js\/sw-register\.js"><\/script>/);
     assert.match(html, /worker-src 'self'/);
+});
+
+
+test('ordinary updates ignore legacy activation messages and keep the active release', async () => {
+    const {listeners,self}=loadWorker();
+    let calls=0;
+    self.skipWaiting=async()=>{calls++;};
+    listeners.message({data:'qglobe:activate',waitUntil:()=>{calls++;}});
+    assert.equal(calls,0,'only the emergency kill switch may skip waiting');
+});
+test('waiting update announces a restart without activation or forced reload', async () => {
+    const old={}, listeners=new Map(), children=[];
+    let posts=0,reloads=0;
+    const waiting={postMessage:()=>posts++}, reg={waiting,active:old,addEventListener:(k,cb)=>listeners.set(k,cb)};
+    const sw={controller:old,getRegistration:async()=>reg,register:async()=>reg};
+    const box={hidden:true,replaceChildren:(...nodes)=>children.splice(0,children.length,...nodes)};
+    const ctx=vm.createContext({navigator:{serviceWorker:sw,language:'it-IT'},window:{isSecureContext:true},
+        location:{hostname:'localhost',href:'http://localhost/',reload:()=>reloads++},
+        document:{baseURI:'http://localhost/',getElementById:()=>box,createElement:()=>({setAttribute(){}})},URL,
+        addEventListener:()=>{},setTimeout:()=>{},PerformanceObserver:class{observe(){}}});
+    vm.runInContext(read('js/sw-register.js'),ctx);
+    await Promise.resolve();
+    assert.equal(posts,0);
+    assert.equal(reloads,0);
+    assert.equal(box.hidden,false);
+    assert.match(children[0].textContent,/Aggiornamento disponibile/);
+    children[1].onclick();
+    assert.equal(box.hidden,true);
 });

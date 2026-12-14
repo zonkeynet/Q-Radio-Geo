@@ -41,6 +41,7 @@ for (const rel of ['js', 'assets', 'vendor', 'index.html', 'sw.js', 'manifest.we
 const marker = (dir, n) => {
     appendFileSync(join(dir, 'js', 'morse.mjs'), `\nglobalThis.__swTest = { ...globalThis.__swTest, morse: ${n} };\n`);
     writeFileSync(join(dir, 'data', 'sw-test.json'), JSON.stringify({ v: n }));
+    writeFileSync(join(dir, 'data', 'sw-late.json'), JSON.stringify({ v: n, late: true }));
 };
 marker(v1, 1);
 writeFileSync(join(v1, 'data', 'sw-removed.json'), '{"removed":false}');
@@ -129,9 +130,11 @@ try {
     // Data kept on first use, checked against the manifest.
     assert.deepEqual(JSON.parse((await get('data/sw-test.json')).text), { v: 1 });
     await get('data/sw-removed.json');
-    // Start-up data the first visit loaded is kept at install (from the browser's cache); the rest when first used.
-    for (const path of ['data/stations.json', 'data/places.json'])
-        assert.ok(await cached(`qglobe-shell-${versions.v1}`, path), `${path} kept at install`);
+    // Metadata is kept at install. Stations are deferred and kept when first requested.
+    assert.ok(await cached(`qglobe-shell-${versions.v1}`, 'data/places.json'), 'places kept at install');
+    assert.equal(fetched.includes('/data/stations.json'), false, 'no eager station download');
+    assert.equal((await get('data/stations.json')).status, 200);
+    await page.waitForFunction(async () => Boolean(await caches.match(new URL('data/stations.json', location.href).href, { cacheName: 'qglobe-data' })), null, { timeout: 15000 });
     for (const path of ['data/sw-test.json', 'data/sw-removed.json'])
         await page.waitForFunction(async path => Boolean(await caches.match(new URL(path, location.href).href, { cacheName: 'qglobe-data' })), path, { timeout: 15000 });
     mark = server.state.log.length;
@@ -183,21 +186,52 @@ try {
     assert.equal(await cached('qglobe-data', 'data/sw-removed.json'), false, 'the removed file left the cache');
     ok('v1 -> v2: changed module and data served new, removed file gone, v1 shell deleted, no mixing while waiting');
 
-    // v3 (a changed page and module) arriving on a reload: the v2 worker keeps the page v2 (its HTML from the kept copy,
-    // not the newer one), then at the next start v3 takes over before any input and the page reloads once.
+    // v3: two old clients, including a reloaded tab, must stay on v2 until
+    // both close. A legacy activation message must not force a mixed release.
     server.setRoot(v3);
     await page.reload();
     await ready();
     s = await until(x => x.waiting, 'v3 waiting');
-    assert.ok(s.version === versions.v2 && s.html === '1' && s.morse === 2, `a v2 page, not v3 HTML with v2 code: ${JSON.stringify(s)}`);
-    // The tab may already have used its swaps for this minute (js/sw-register.js, against reload loops) in the v2 step.
-    await page.evaluate(() => sessionStorage.clear());
+    assert.ok(s.version === versions.v2 && s.html === '1' && s.morse === 2, JSON.stringify(s));
+    assert.deepEqual(JSON.parse((await get('data/sw-test.json')).text), {v:2});
+    assert.equal(await cached(`qglobe-shell-${versions.v2}`,'data/sw-late.json'),false);
+    assert.equal(await cached('qglobe-data','data/sw-late.json'),false);
+    assert.equal((await get('data/sw-late.json')).status,503,'never serve v3 bytes for a v2 manifest entry');
+    const other=watch(await context.newPage());
+    await other.goto(`${server.origin}/`);
+    await ready(other);
+    let second=await state(other);
+    assert.ok(second.version===versions.v2&&second.html==='1'&&second.morse===2&&second.waiting,JSON.stringify(second));
+    await other.evaluate(async()=>{(await navigator.serviceWorker.getRegistration()).waiting.postMessage('qglobe:activate');});
+    await sleep(1000);
+    second=await state(other);
+    assert.ok(second.version===versions.v2&&second.waiting,JSON.stringify(second));
+    await page.close();
+    page=other;
     await page.reload();
-    s = await until(x => x.html === '3' && x.morse === 3 && !x.waiting, 'v3 page after the swap', 45000);
-    assert.equal(s.version, versions.v3);
     await ready();
-    assert.deepEqual(JSON.parse((await get('data/sw-test.json')).text), { v: 3 });
-    ok('v2 -> v3 on reload: one consistent version per page, swap at start');
+    s=await state();
+    assert.ok(s.version===versions.v2&&s.html==='1'&&s.morse===2&&s.waiting,JSON.stringify(s));
+    assert.deepEqual(JSON.parse((await get('data/sw-test.json')).text),{v:2});
+    await page.close();
+    // The browser activates naturally after the last client disappears. A
+    // newly opened old client may race activation, so close it before retrying.
+    const deadline=Date.now()+45000;
+    for(;;){
+        await sleep(1000);
+        page=watch(await context.newPage());
+        await page.goto(`${server.origin}/`);
+        await ready();
+        s=await state();
+        if(s.version===versions.v3)break;
+        assert.ok(s.version===versions.v2&&s.waiting&&Date.now()<deadline,JSON.stringify(s));
+        await page.close();
+    }
+    assert.ok(s.html==='3'&&s.morse===3&&!s.waiting,JSON.stringify(s));
+    assert.deepEqual(s.caches.filter(k=>k.startsWith('qglobe-shell-')),[`qglobe-shell-${versions.v3}`]);
+    assert.deepEqual(JSON.parse((await get('data/sw-test.json')).text),{v:3});
+    assert.deepEqual(JSON.parse((await get('data/sw-late.json')).text),{v:3,late:true});
+    ok('v2 -> v3: two tabs remain consistent, uncached mismatched bytes rejected, native activation after closing both');
 
     // Kill switch: ENABLED = false. The next visit removes the worker and every Q-Globe cache; the site keeps working.
     server.setRoot(kill);
