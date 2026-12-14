@@ -16,6 +16,8 @@
 // Landscape: the globe and its reticle centred in what the side panel leaves free, the whole width when it is collapsed.
 // The sheet under touch (real touch input through the browser, so touch-action and scrolling apply): its header
 // buttons take their taps, drags move it, the list scrolls only when it is full, rows still open their cards.
+// Mocked application tests deliberately block service workers: their lifecycle, cache integrity,
+// offline and multi-tab behavior are independently covered by test_sw_browser.mjs.
 // Run with Playwright installed:  node scripts/test_smoke_browser.mjs   (SMOKE_ONLY=app to run one variant)
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
@@ -56,10 +58,10 @@ let failures = 0;
 try {
     for (const [variant, path] of VARIANTS) {
         // English unless a step asks for another language (hl=), whatever the language of this computer.
-        const context = await browser.newContext({ viewport: { width: 412, height: 860 }, isMobile: true, hasTouch: true, locale: 'en-US' });
+        const context = await browser.newContext({ viewport: { width: 412, height: 860 }, isMobile: true, hasTouch: true, locale: 'en-US', serviceWorkers: 'block' });
         const page = await context.newPage();
         const thirdParty = [], errors = [];
-        await context.route(url => !url.href.startsWith(server.origin), route => { thirdParty.push([route.request().resourceType(), route.request().url()]); route.abort(); });
+        await context.route(url => !url.href.startsWith(server.origin), route => { thirdParty.push([route.request().resourceType(), route.request().url()]); return route.abort(); });
         page.on('websocket', ws => thirdParty.push(['websocket', ws.url()]));
         page.on('pageerror', e => errors.push(`pageerror: ${e.message}`));
         // In the app a tapped station is handed to Q-P1NG (qp1ng-media://), which a desktop browser cannot launch: that
@@ -363,12 +365,36 @@ try {
         });
         await step('security bubbles view (cameras zoomed out)', async () => {
             await page.evaluate(() => { location.hash = '#layer=security&kind=CAMERA&view=30.000,0.000,2.50'; });
-            try { await page.locator('#sheetList .dir-item-name', { hasText: 'surveillance cameras in this area' }).first().waitFor({ timeout: 60000 }); }
+            try {
+                await page.waitForFunction(() => document.documentElement.dataset.mode === 'security' &&
+                    new URLSearchParams(location.hash.slice(1)).get('layer') === 'security', null, {timeout:30000});
+                await page.locator('#sheetList .dir-item-name', { hasText: 'surveillance cameras in this area' }).first().waitFor({ timeout: 60000 }); }
             catch (e) {
                 const seen = await page.evaluate(() => ({ mode: document.documentElement.dataset.mode, hash: location.hash, live: document.getElementById('dirLive')?.innerText,
                     items: document.querySelectorAll('#sheetList .dir-item').length, sheet: document.getElementById('sheet').hidden, bounds: QRadioGlobe.viewBounds() }));
                 throw new Error(`${e.message.split(String.fromCharCode(10))[0]} ${JSON.stringify(seen)}`);
             }
+        });
+        if (variant === 'site') await step('external link wins over the view sync during asynchronous layer changes', async () => {
+            const ctx=await browser.newContext({viewport:{width:412,height:860},isMobile:true,hasTouch:true,locale:'en-US',serviceWorkers:'block'});
+            const p=await ctx.newPage();
+            try {
+                await ctx.route(u=>!u.href.startsWith(server.origin),r=>r.abort());
+                await ctx.route(u=>u.pathname.endsWith('/data/webcams-live.json'),async r=>{
+                    await new Promise(resolve=>setTimeout(resolve,2200));
+                    await r.continue();
+                });
+                await p.goto(server.origin+'/?hl=en#layer=radio');
+                await ready(p);
+                await p.evaluate(()=>{location.hash='#layer=webcams';});
+                await p.waitForFunction(()=>document.getElementById('sheet').dataset.loading!==undefined,null,{timeout:10000});
+                await p.waitForTimeout(1200);
+                assert.equal(await p.evaluate(()=>new URLSearchParams(location.hash.slice(1)).get('layer')),'webcams','view sync must not overwrite a pending external link');
+                await p.waitForFunction(()=>document.documentElement.dataset.mode==='webcams',null,{timeout:45000});
+                await p.evaluate(()=>{location.hash='#layer=security&kind=CAMERA&view=30.000,0.000,2.50';});
+                await p.waitForFunction(()=>document.documentElement.dataset.mode==='security'&&new URLSearchParams(location.hash.slice(1)).get('layer')==='security',null,{timeout:45000});
+                await p.locator('#sheetList .dir-item-name',{hasText:'surveillance cameras in this area'}).first().waitFor({timeout:60000});
+            } finally { await ctx.unrouteAll({behavior:'wait'}); await ctx.close(); }
         });
         await step('a webcams link starts without the radio catalogue, which loads with the radio layer', async () => {
             const fresh = await context.newPage();
@@ -702,10 +728,10 @@ try {
         });
         if (variant === 'site') await step('live streams: website frame only after a tap; app preview only while the card is open, capped, and openExternal', async () => {
             for (const app of [false, true]) {
-                const ctx = await browser.newContext({ viewport: { width: 412, height: 860 }, isMobile: true, hasTouch: true, locale: 'en-US' });
+                const ctx = await browser.newContext({ viewport: { width: 412, height: 860 }, isMobile: true, hasTouch: true, locale: 'en-US', serviceWorkers: 'block' });
                 const asked = [];
-                await ctx.route(u => !u.href.startsWith(server.origin), r => { asked.push(r.request().url()); r.abort(); });
-                await ctx.route(u => u.pathname.endsWith('/data/webcams-live.json'), async r => { const response = await r.fetch(); r.fulfill({ response, json: withStream(await response.json()) }); });
+                await ctx.route(u => !u.href.startsWith(server.origin), r => { asked.push(r.request().url()); return r.abort(); });
+                await ctx.route(u => u.pathname.endsWith('/data/webcams-live.json'), async r => { const response = await r.fetch(); await r.fulfill({ response, json: withStream(await response.json()) }); });
                 const p = await ctx.newPage();
                 p.on('pageerror', e => errors.push(`pageerror: ${e.message}`));
                 if (app) await p.addInitScript(() => { window.__msgs = []; window.qglobeNative = { postMessage: m => window.__msgs.push(JSON.parse(m)) }; });
@@ -748,6 +774,7 @@ try {
                     await p.waitForTimeout(6000);
                     assert.equal(stream().length, n, 'no request once the card is closed');
                 }
+                await ctx.unrouteAll({behavior:'wait'});
                 await ctx.close();
             }
         });
@@ -791,6 +818,7 @@ try {
             assert.deepEqual(hosts.filter(h => !AUTOMATIC.has(h)), []);
             assert.deepEqual(thirdParty.filter(([type]) => type === 'media'), []);
         });
+        await context.unrouteAll({behavior:'wait'});
         await context.close();
     }
 } finally {

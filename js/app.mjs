@@ -1021,9 +1021,9 @@ function linkParams() {
     if (pov) p.set('view', viewText(pov.lat, pov.lng, pov.altitude));
     return p;
 }
-let ownHash = null; // the address the page wrote last
+let ownHash = null, linkRevision = 0, applyingLink = 0; // external navigation owns the URL until committed
 function syncLink() {
-    if (!linked) return;
+    if (!linked || applyingLink || switching) return;
     // A hash the page did not write (a link opened, the address edited) waits for its hashchange: written over in the
     // meantime, the new link was lost (the smoke test's #layer=webcams, now and then).
     if (ownHash !== null && location.hash !== ownHash) return;
@@ -1035,19 +1035,23 @@ const readLink = () => { const p = new URLSearchParams(location.hash.slice(1)); 
 /** Opens what a link describes: the layer, the view, the filters, then the card or station. Unknown values are ignored.
  * justShown: the page has just shown the link's layer (start), so with neither a view nor a filter to change nothing
  * needs drawing again (the list and the globe of 24,000 webcams took a quarter of a second more on a phone). */
-async function applyLink(p, { justShown = false } = {}) {
+async function applyLink(p, { justShown = false, revision = linkRevision, hash = location.hash } = {}) {
+    const current = () => revision === linkRevision && location.hash === hash;
+    if (!current()) return;
     const layer = p.get('layer');
-    if (layer && layer !== mode && (layer === 'radio' || DIRECTORIES[layer])) await setMode(layer);
-    if (layer && layer !== mode) return; // unknown, or its data did not load
+    if (layer && (layer !== mode || switching) && (layer === 'radio' || DIRECTORIES[layer])) {
+        if (!await setMode(layer)) return;
+    }
+    if (!current() || (layer && layer !== mode)) return; // unknown, or its data did not load
     const view = (p.get('view') || '').split(',').map(Number);
     const hasView = view.length === 3 && view.every(Number.isFinite);
     if (hasView) globe?.navigation.flyTo({ lat: view[0], lng: view[1], altitude: view[2] }, 0); // before the filters: live tabs load this area
     if (mode === 'radio') {
         if (!p.get('station') || !catalog) return;
-        const selection = ++radioSelection, selectedCatalog = catalog, hash = location.hash;
+        const selection = ++radioSelection, selectedCatalog = catalog;
         try { await selectedCatalog.ensureStations(); }
         catch { if (selection === radioSelection && mode === 'radio') toast(t('radio.catalogFailed')); return; }
-        if (selection !== radioSelection || mode !== 'radio' || catalog !== selectedCatalog || hash !== location.hash) return;
+        if (selection !== radioSelection || mode !== 'radio' || catalog !== selectedCatalog || !current()) return;
         const requested = p.get('station');
         const aliases = selectedCatalog.summary.station_aliases || {};
         const target = Object.hasOwn(aliases, requested) ? aliases[requested] : requested;
@@ -1067,6 +1071,24 @@ async function applyLink(p, { justShown = false } = {}) {
         pendingPick = { mode, id };
         if (d.live?.forId?.(id) && liveRun?.def !== d) loadLive(d); // a card outside the first file (webcam web links)
     }
+}
+/** Apply an external hash atomically. A periodic view sync may not overwrite it
+ * while its layer is loading, and a superseded navigation may not apply its card. */
+function onHashChange() {
+    const hash = location.hash;
+    if (hash === ownHash) return;
+    const p = readLink(), revision = ++linkRevision;
+    ownHash = hash;
+    ++radioSelection;
+    pendingPick = null;
+    applyingLink = revision;
+    Promise.resolve(p ? applyLink(p, { revision, hash }) : undefined)
+        .catch(e => { if (revision === linkRevision) console.warn('Q-Globe link navigation failed', e); })
+        .finally(() => {
+            if (applyingLink !== revision) return;
+            applyingLink = 0;
+            syncLink();
+        });
 }
 function toast(text) {
     const el = $('toast');
@@ -1613,7 +1635,7 @@ async function start() {
     });
     let savedMode = null;
     try { savedMode = localStorage.getItem('qradio.mode'); } catch { /* not remembered */ }
-    const link = readLink(); // a shared link wins over the layer used last time
+    const startHash = location.hash, link = readLink(); // a shared link wins over the layer used last time
     // The first layer: user radio when picking a point for a station, else the link's, else the last visit's, else
     // radio. Only its data loads now: a link to webcams does not wait for the radio catalogue.
     const linkLayer = link?.get('layer');
@@ -1666,13 +1688,15 @@ async function start() {
     if (shown) {
         markReady('qglobe:globe-ready');
         // Then what the link adds: its view, filters, card or station (unless its layer could not be loaded).
-        if (link && !PICK_MODE && mode === first) await applyLink(link, { justShown: true });
+        if (link && !PICK_MODE && mode === first && location.hash === startHash) await applyLink(link, { justShown: true, hash: startHash });
         markReady('qglobe:layer-ready');
     }
+    ownHash = startHash;
     linked = true;
+    window.addEventListener('hashchange', onHashChange);
+    if (location.hash !== ownHash) onHashChange();
     post('ready', { layer: mode });
     syncAppState();
-    window.addEventListener('hashchange', () => { const p = readLink(); ownHash = null; if (p) applyLink(p); });
     globalThis.QRadioGlobe = Object.freeze({
         diagnostics: () => ({ ready, mode: config?.streamMode, places: catalog?.places.length || 0, stations: catalog?.stationCount || 0, stationsLoaded: !catalog?.stationLoader && Boolean(catalog), worker: Boolean(catalog?.worker), playerState: player.state, ...globe?.diagnostics() }),
         // The area in view, as the live loads compute it and as globe.gl's raycast does (tests compare them).
