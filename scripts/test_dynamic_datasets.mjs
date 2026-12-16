@@ -78,3 +78,18 @@ test('candidate validator rejects duplicates, invalid coordinates, count collaps
     assert.throws(()=>validateOsintCandidate('migration',base,{items:Array.from({length:10},()=>row)},now),/30%/);
     assert.throws(()=>validateOsintCandidate('migration',base,{items:[{...row,d:'2026-12-01'}]},now),/regressed/);
 });
+
+test('FIRMS accepts explicit confidence and day/night names and colon-separated UTC minutes',()=>{
+    const inputs={J:fire(' N20 ').replaceAll(',n,12,D',',nominal,12,Day').replaceAll(',1000,',',10:00,'),
+        J2:fire('N21').replaceAll(',n,12,D',',high,12,Night')};
+    const d=buildFires(inputs,{now});
+    assert.equal(d.items.length,240);
+    assert.ok(d.items.some(r=>r.s==='J'&&r.c==='n'&&r.dn==='D'));
+    assert.ok(d.items.some(r=>r.s==='J2'&&r.c==='h'&&r.dn==='N'));
+});
+test('FIRMS rejection diagnostics distinguish field errors and do not accept future or invalid times',()=>{
+    assert.throws(()=>buildFires({J:fire('OTHER'),J2:fire('N21')},{now}),/\"satellite\":120/);
+    assert.throws(()=>buildFires({J:fire('N20',{time:'2500'}),J2:fire('N21')},{now}),/\"timestamp\":120/);
+    assert.throws(()=>buildFires({J:fire('N20',{time:'1300'}),J2:fire('N21')},{now}),/\"future\":120/);
+    assert.throws(()=>buildFires({J:fire('N20',{date:'2026-02-30'}),J2:fire('N21')},{now}),/\"timestamp\":120/);
+});

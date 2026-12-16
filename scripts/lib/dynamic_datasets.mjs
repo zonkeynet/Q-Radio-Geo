@@ -55,9 +55,26 @@ export function* csvObjects(text,columns){
     }
 }
 function utc(date,time){
+    date=date.trim();time=time.trim();
+    // A compact HHMM value or an explicitly formatted UTC minute. Never
+    // infer a timezone or accept a calendar rollover (e.g. February 30).
+    if(/^\d{2}:\d{2}$/.test(time))time=time.replace(':','');
     if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!/^\d{1,4}$/.test(time))return NaN;
     const h=time.padStart(4,'0'),v=date+'T'+h.slice(0,2)+':'+h.slice(2)+':00.000Z',ms=Date.parse(v);
     return Number.isFinite(ms)&&stamp(ms)===v?ms:NaN;
+}
+const FIRE_CONFIDENCE=Object.freeze({l:'l',low:'l',n:'n',nominal:'n',h:'h',high:'h'});
+const FIRE_DAY_NIGHT=Object.freeze({D:'D',DAY:'D',N:'N',NIGHT:'N'});
+const FIRE_COLUMNS=['latitude','longitude','bright_ti4','acq_date','acq_time','satellite','confidence','frp','daynight'];
+// Bounded diagnostics: never emit arbitrary CSV strings, coordinates or full
+// downloaded files into CI logs. These are counts, not a bypass of quality gates.
+function recordToken(set,raw){
+    const token=String(raw).trim();
+    if(set.size<4)set.add(/^[a-zA-Z0-9 .:_-]{1,24}$/.test(token)?token:'[invalid]');
+}
+function diagnosticText(invalid,tokens,now){
+    return JSON.stringify({fields:Object.fromEntries(Object.entries(invalid).filter(([,n])=>n)),
+        sat:[...tokens.sat],conf:[...tokens.conf],time:[...tokens.time],date:[...tokens.date],clock:stamp(now)});
 }
 export function buildFires(inputs,{now=Date.now(),hostOf=()=>null}={}){
     const items=[],reports=[],seen=new Set();
@@ -66,12 +83,26 @@ export function buildFires(inputs,{now=Date.now(),hostOf=()=>null}={}){
         const raw=inputs[source.id];
         require(typeof raw==='string'&&raw.length>0,source.name+' response missing');
         let total=0,bad=0,old=0,low=0,duplicates=0,first=Infinity,last=-Infinity,accepted=0;
-        for(const row of csvObjects(raw,['latitude','longitude','bright_ti4','acq_date','acq_time','satellite','confidence','frp','daynight'])){
+        const invalid={satellite:0,coordinate:0,timestamp:0,future:0,frp:0,brightness:0,confidence:0,daynight:0};
+        const tokens={sat:new Set(),conf:new Set(),time:new Set(),date:new Set()};
+        for(const row of csvObjects(raw,FIRE_COLUMNS)){
             total++;
             const lat=number(row.latitude),lng=number(row.longitude),frp=number(row.frp),bt=number(row.bright_ti4),
-                at=utc(row.acq_date,row.acq_time),c=row.confidence.toLowerCase(),dn=row.daynight.toUpperCase();
-            if(!source.codes.includes(row.satellite.toUpperCase())||!coord(lat,lng)||!Number.isFinite(at)||at>now+5*60000||
-                !Number.isFinite(frp)||frp<0||!Number.isFinite(bt)||bt<=0||!['h','n','l'].includes(c)||!['D','N'].includes(dn)){bad++;continue;}
+                at=utc(row.acq_date,row.acq_time),sat=row.satellite.trim().toUpperCase(),
+                conf=row.confidence.trim().toLowerCase(),daynight=row.daynight.trim().toUpperCase(),
+                c=Object.hasOwn(FIRE_CONFIDENCE,conf)?FIRE_CONFIDENCE[conf]:null,
+                dn=Object.hasOwn(FIRE_DAY_NIGHT,daynight)?FIRE_DAY_NIGHT[daynight]:null;
+            const faults={satellite:!source.codes.includes(sat),coordinate:!coord(lat,lng),timestamp:!Number.isFinite(at),
+                future:Number.isFinite(at)&&at>now+5*60000,frp:!Number.isFinite(frp)||frp<0,brightness:!Number.isFinite(bt)||bt<=0,
+                confidence:!c,daynight:!dn};
+            if(Object.values(faults).some(Boolean)){
+                bad++;
+                for(const [field,failed] of Object.entries(faults))if(failed)invalid[field]++;
+                if(faults.satellite)recordToken(tokens.sat,row.satellite);
+                if(faults.confidence)recordToken(tokens.conf,row.confidence);
+                if(faults.timestamp||faults.future){recordToken(tokens.time,row.acq_time);recordToken(tokens.date,row.acq_date);}
+                continue;
+            }
             if(at<now-DAY){old++;continue;}
             if(c==='l'){low++;continue;}
             const t=stamp(at).slice(0,16).replace('T',' '),la=round(lat),lo=round(lng),key=[source.id,t,la,lo].join('|');
@@ -82,10 +113,11 @@ export function buildFires(inputs,{now=Date.now(),hostOf=()=>null}={}){
         }
         // Worldwide products must not be silently replaced by an empty, stale or
         // grossly malformed response. A real low-activity exception requires review.
-        require(total>0&&bad/total<=0.01,source.name+' malformed CSV rows: '+bad+'/'+total);
-        require(accepted>=100,source.name+' suspiciously small global snapshot: '+accepted);
-        require(now-last<=8*HOUR,source.name+' latest detection is too old');
-        reports.push({id:source.id,name:source.name,url:source.url,raw_sha256:sha(raw),rows:total,accepted,rejected:bad,older_than_window:old,low_confidence:low,duplicates,first_observation:stamp(first),last_observation:stamp(last)});
+        const diagnosis=diagnosticText(invalid,tokens,now);
+        require(total>0&&bad/total<=0.01,source.name+' malformed CSV rows: '+bad+'/'+total+' '+diagnosis);
+        require(accepted>=100,source.name+' suspiciously small global snapshot: '+accepted+' of '+total+'; old='+old+'; low='+low+'; duplicates='+duplicates+' '+diagnosis);
+        require(now-last<=8*HOUR,source.name+' latest detection is too old: '+stamp(last)+' (clock '+stamp(now)+')');
+        reports.push({id:source.id,name:source.name,url:source.url,raw_sha256:sha(raw),rows:total,accepted,rejected:bad,rejection_fields:invalid,older_than_window:old,low_confidence:low,duplicates,first_observation:stamp(first),last_observation:stamp(last)});
     }
     items.sort((a,b)=>a.t.localeCompare(b.t)||a.id.localeCompare(b.id));
     const observed=Math.min(...reports.map(r=>Date.parse(r.last_observation)));
