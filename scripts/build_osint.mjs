@@ -44,7 +44,18 @@ async function cached(file,url,init={},maxAgeHours=20,maxBytes=256*1024*1024){
             const buf=Buffer.concat(chunks,n);
             if(!n)throw Error('empty source response');
             atomic(path,buf);return buf;
-        }catch(e){if(attempt===3)throw e;await sleep(5000*attempt);}
+        }catch(e){
+            if(attempt===3){
+                if(e?.message==='fetch failed'){
+                    // Bound diagnostics to host and error codes: never log headers, URL queries or response bodies.
+                    const causes=[e.cause,...(e.cause?.errors||[])];
+                    const codes=[...new Set(causes.map(c=>c?.code).filter(c=>typeof c==='string'&&/^[A-Z0-9_]{1,48}$/.test(c)))].slice(0,3);
+                    throw Error(`source fetch failed: ${new URL(url).hostname} [${codes.join(',')||'NETWORK_ERROR'}]`);
+                }
+                throw e;
+            }
+            await sleep(5000*attempt);
+        }
     }
 }
 function unzipFirst(buf){
