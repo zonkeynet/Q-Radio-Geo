@@ -1,4 +1,9 @@
 // Conservative quality gates for candidate OSINT data. No publishing side effects.
+export function sourceCount(value) {
+    const text=String(value??'').trim(); if(!text)return 0;
+    if(!/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.0+)?$/.test(text))throw Error('invalid source count');
+    const n=Number(text.replace(/,/g,'')); if(!Number.isSafeInteger(n))throw Error('invalid source count'); return n;
+}
 export function validateOsintCandidate(name,value,previous=null,now=Date.now()){
     const check=(v,m)=>{if(!v)throw Error(name+': '+m);};
     const generated=Date.parse(value?.generated_at);
@@ -20,7 +25,10 @@ export function validateOsintCandidate(name,value,previous=null,now=Date.now()){
         check(Array.isArray(value.source_reports)&&value.source_reports.length>0,'missing source reports');
     }
     if(['migration','conflict'].includes(name)){
-        check(rows.every(r=>/^\d{4}-\d{2}-\d{2}$/.test(r.d)&&Number.isFinite(Date.parse(r.d))&&Date.parse(r.d)<=now+86400000),'invalid event date');
+        const validDate=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d&&Date.parse(d)<=now+86400000;
+        check(rows.every(r=>validDate(r.d)&&(!r.d2||validDate(r.d2)&&r.d2>=r.d)),'invalid event date');
+        const counters=name==='migration'?['dead','miss','surv','f','m','ch']:['best','civ'];
+        check(rows.every(r=>counters.every(k=>r[k]===undefined||Number.isSafeInteger(r[k])&&r[k]>=0)),'invalid event count');
         const latest=rows.reduce((a,r)=>r.d>a?r.d:a,'');
         const oldLatest=(before||[]).reduce((a,r)=>typeof r.d==='string'&&r.d>a?r.d:a,'');
         check(!oldLatest||latest>=oldLatest,'latest event regressed');

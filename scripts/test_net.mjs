@@ -10,6 +10,13 @@ const { getJSON, timing, knownSize, setKnownSizes, LoadError } = await import(ne
 Object.assign(timing, { firstByteMs: 120, stallMs: 80, retryDelays: [10, 20], jitterMs: 0 });
 
 const enc = new TextEncoder();
+test('bounded byte reads preserve exact bytes and reject oversized declared or streamed bodies', async () => {
+    globalThis.fetch = async () => new Response(Uint8Array.from([0, 255, 13, 10]));
+    assert.deepEqual(await getJSON('https://example.test/data', { as: 'bytes', maxBytes: 4 }), Uint8Array.from([0, 255, 13, 10]));
+    await assert.rejects(getJSON('https://example.test/data', { as: 'bytes', maxBytes: 3 }), LoadError);
+    globalThis.fetch = async () => new Response('123', { headers: { 'content-length': '99999' } });
+    await assert.rejects(getJSON('https://example.test/data', { maxBytes: 10 }), LoadError);
+});
 /** A response whose body arrives in `chunks` (strings), `gap` ms apart; `hang` after them: the body never ends. */
 function body(chunks, { gap = 5, hang = false, headers = {}, status = 200 } = {}) {
     let i = 0;

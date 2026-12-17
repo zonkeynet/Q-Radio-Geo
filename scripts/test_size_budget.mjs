@@ -29,7 +29,9 @@ const VIEWS = {
 // with the others in one round trip): default 47 files, 2.74 MB; webcams 44 files, 1.79 MB. The byte budgets stay.
 const BUDGET = {
     default: { files: 51, gzipBytes: 2_950_000 },
-    webcams: { files: 48, gzipBytes: 1_900_000 },
+    // Data status and its release-controlled channel add two small preloaded modules (49 files, 1.87 MB measured).
+    // Signature verification and IndexedDB modules load only when a dataset layer opens; byte budget is unchanged.
+    webcams: { files: 49, gzipBytes: 1_900_000 },
     texture: { bytes: 330_000 } // the default theme's bundled texture (images are not compressed), when map imagery is unreachable
 };
 // Full catalogue is deliberately deferred, but still has its own measured transfer budget.

@@ -65,6 +65,17 @@ class FrozenReleaseTests(unittest.TestCase):
         self.assertEqual(before, {name: (self.root / name).read_bytes() for name in release.FILES})
         self.assertEqual(list((self.root / 'db').iterdir()), [self.root / 'db/qp1ng.sqlite.gz'])
 
+    def test_catalog_scope_allows_new_shell_but_checks_catalog_bytes(self):
+        (self.root / 'index.html').write_bytes(b'new app shell')
+        with self.assertRaises(ValueError):
+            self.verify()
+        result = release.verify_release(self.root, self.manifest_path, catalog_only=True)
+        self.assertEqual(result['scope'], 'catalog-only')
+        self.assertEqual(result['release_files'], 6)
+        (self.root / 'data/tv.json').write_bytes(b'corrupted catalog')
+        with self.assertRaises(ValueError):
+            release.verify_release(self.root, self.manifest_path, catalog_only=True)
+
     def test_missing_file_rejected(self):
         (self.root / 'index.html').unlink()
         with self.assertRaisesRegex(ValueError, 'Missing release file'):

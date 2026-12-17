@@ -1,6 +1,14 @@
 // Stringhe italiane della pagina (js/i18n.mjs): le stesse chiavi di en.mjs, con i segnaposto {nome} invariati.
 // Plurali: one, many (milioni: "di"), other.
 export default {
+    "data.unknown": "data non disponibile",
+    "data.bundled": "Dati inclusi nell’app · {when}",
+    "data.verified": "Dati verificati · {when}",
+    "data.stale": "Dati verificati non aggiornati · {when}",
+    "data.retained": "Aggiornamento non disponibile; conservata l’ultima copia valida",
+    "data.sessionOnly": "Salvati solo per questa sessione",
+    "data.refresh": "Aggiorna dati verificati",
+    "data.refreshNote": "Scarica una copia firmata; conserva l’ultima copia valida se la verifica o la connessione falliscono.",
     // common
     "common.close": "Chiudi",
     "common.retry": "Riprova",

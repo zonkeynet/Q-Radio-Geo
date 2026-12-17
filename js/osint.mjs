@@ -4,6 +4,7 @@
 // user's IP address and the area or country requested.
 import { loadJSON } from './catalog.mjs';
 import { getJSON } from './net.mjs';
+import { attachDataset } from './data-modes.mjs';
 import { t, tn, num, date, region, countryName } from './i18n.mjs';
 // Country names in the UI language from their codes; the data's (English) name when there is no code.
 const country = cc => cc ? region(cc) : '';
@@ -263,7 +264,7 @@ export const FIRES = {
     describe: it => `${t('osint.fires.describe', { mw: it.frp })}\n${fireTime(it)}${it.host ? ` · ${countryName(it.host)}` : ''}`,
     facts: it => [[t('osint.fires.fact.detected'), t(it.dn === 'D' ? 'osint.fires.dayPass' : 'osint.fires.nightPass', { time: fireTime(it) })],
         [t('osint.fires.power'), firePower(it)], [t('osint.fires.confidence'), t(it.c === 'h' ? 'osint.fires.high' : 'osint.fires.nominal')],
-        [t('osint.fires.fact.satellite'), it.s === 'J' ? 'NOAA-20 VIIRS' : 'Suomi NPP VIIRS'], [t('osint.fires.fact.brightness'), t('osint.fires.brightness', { k: it.bt })],
+        [t('osint.fires.fact.satellite'), ({ J: 'NOAA-20 VIIRS', J2: 'NOAA-21 VIIRS', N: 'Suomi NPP VIIRS' })[it.s] || it.s], [t('osint.fires.fact.brightness'), t('osint.fires.brightness', { k: it.bt })],
         [t('osint.fires.fact.position'), t('osint.fires.position', { lat: it.lat.toFixed(4), lng: it.lng.toFixed(4) })], [t('osint.country'), countryName(it.host)]],
     actions: it => [{ label: t('osint.fires.open'), href: `https://firms.modaps.eosdis.nasa.gov/map/#d:24hrs;@${it.lng.toFixed(3)},${it.lat.toFixed(3)},12.0z` }],
     note: t('osint.fires.note'),
@@ -404,3 +405,4 @@ export const INTERNET = {
     ]]],
     credit: t('osint.internet.credit')
 };
+for (const def of [FIRES, CONFLICT, INTERNET]) attachDataset(def);

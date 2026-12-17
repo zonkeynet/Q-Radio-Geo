@@ -1,6 +1,7 @@
 // Connectivity layers: Tor relays (Tor Metrics Onionoo) and places offering Wi-Fi to the public (OpenStreetMap).
 import { t, tn, num, date, ago, region, has } from './i18n.mjs';
 import { getJSON } from './net.mjs';
+import { attachDataset } from './data-modes.mjs';
 
 const country = cc => region(cc);
 const digits = d => ({ minimumFractionDigits: d, maximumFractionDigits: d });
@@ -105,6 +106,7 @@ export const TOR = {
     ]]],
     credit: t('connectivity.tor.credit')
 };
+attachDataset(TOR, { preserveInactive: true });
 
 // ---------- 🛜 Wi-Fi offered to the public ----------
 // Per access: its colour, the short code shortBadge reads, the filter chip, the filter sheet's name, the card's label and the list title.

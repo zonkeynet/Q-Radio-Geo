@@ -17,6 +17,7 @@ FILES = frozenset({
     'sw-manifest.json', 'sw.js', 'index.html',
 })
 FIELDS = ['id', 'place_id', 'title', 'stream_url', 'homepage', 'codec', 'bitrate', 'hls']
+CATALOG_FILES = FILES - {'sw-manifest.json', 'sw.js', 'index.html'}
 MAX_DATABASE_BYTES = 512 * 1024 * 1024
 
 
@@ -48,9 +49,11 @@ def load_manifest(path):
     return manifest
 
 
-def verify_files(root, manifest):
+def verify_files(root, manifest, selected=FILES):
     root = Path(root).resolve()
     for entry in manifest['files']:
+        if entry['path'] not in selected:
+            continue
         path = root / entry['path']
         require(path.resolve().is_relative_to(root) and not path.is_symlink(), 'Release path escapes the site')
         require(path.is_file(), f'Missing release file: {entry["path"]}')
@@ -127,14 +130,15 @@ def verify_database(root, stations, places, summary):
     return size
 
 
-def verify_release(root, manifest_path):
+def verify_release(root, manifest_path, *, catalog_only=False):
     manifest = load_manifest(manifest_path)
-    verify_files(root, manifest)
+    selected = CATALOG_FILES if catalog_only else FILES
+    verify_files(root, manifest, selected)
     stations, places, summary = verify_catalog(root, manifest)
     size = verify_database(root, stations, places, summary)
     # Also detect writes made while the database was being checked.
-    verify_files(root, manifest)
-    return {'verified': True, 'release_files': len(FILES), 'counts': manifest['counts'],
+    verify_files(root, manifest, selected)
+    return {'verified': True, 'scope': 'catalog-only' if catalog_only else 'full-frozen-release', 'release_files': len(selected), 'counts': manifest['counts'],
             'database_bytes': size, 'catalogs_regenerated': False, 'provenance': manifest['provenance']}
 
 
@@ -142,5 +146,6 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--root', type=Path, default=Path(__file__).resolve().parents[1])
     parser.add_argument('--manifest', type=Path)
+    parser.add_argument('--catalog-only', action='store_true', help='Verify the six frozen catalog/database files; validate a new app shell separately')
     args = parser.parse_args()
-    print(json.dumps(verify_release(args.root, args.manifest or args.root / 'scripts/media-release.json'), indent=2))
+    print(json.dumps(verify_release(args.root, args.manifest or args.root / 'scripts/media-release.json', catalog_only=args.catalog_only), indent=2))

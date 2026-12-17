@@ -1,2 +1,8 @@
 # Bundled libraries are checked with SRI hashes: keep their bytes exactly, whatever core.autocrlf says.
+# Only shipped app/catalog files: legacy test fixtures keep their original bytes.
+/data/** text eol=lf
+/js/** text eol=lf
+/index.html text eol=lf
+/sw.js text eol=lf
+/sw-manifest.json text eol=lf
 vendor/** -text

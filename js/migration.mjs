@@ -2,6 +2,7 @@
 // with the emergency numbers and sources that people on the move, rescuers and journalists use.
 // Official SAR regions are not published as open data (IMO GISIS needs an account), so they are linked, not drawn.
 import { t, tn, num, date, has, countryName } from './i18n.mjs';
+import { attachDataset } from './data-modes.mjs';
 
 // Per corridor: its colour, the short code shortBadge reads, the filter chip and the full name.
 const corridorOf = (id, color, code) => ({ color, code, chip: t(`migration.corridor.${id}.chip`), name: t(`migration.corridor.${id}.name`) });
@@ -97,3 +98,4 @@ export const MIGRATION = {
     ]]],
     credit: t('migration.credit')
 };
+attachDataset(MIGRATION);

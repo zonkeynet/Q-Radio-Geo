@@ -1,6 +1,14 @@
 // English strings of the page (js/i18n.mjs): keys "<area>.<name>", {name} placeholders, plural forms for counts.
 // English is the fallback for every other catalogue. Data contents (names, headlines) are never translated here.
 export default {
+    "data.unknown": "date unavailable",
+    "data.bundled": "Packaged data · {when}",
+    "data.verified": "Verified data · {when}",
+    "data.stale": "Outdated verified data · {when}",
+    "data.retained": "Update unavailable; last valid copy retained",
+    "data.sessionOnly": "Saved for this session only",
+    "data.refresh": "Refresh verified data",
+    "data.refreshNote": "Downloads a signed snapshot; retains the last valid copy if verification or the connection fails.",
     // common
     "common.close": "Close",
     "common.retry": "Retry",
