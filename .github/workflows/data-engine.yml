@@ -36,6 +36,7 @@ permissions:
 concurrency:
   group: data-engine-${{ github.ref }}-${{ github.event_name }}-${{ github.event.schedule || inputs.group || 'pr' }}
   cancel-in-progress: false
+  queue: max
 jobs:
   unit:
     runs-on: ubuntu-24.04
@@ -151,6 +152,7 @@ jobs:
     concurrency:
       group: qglobe-data-live-publisher
       cancel-in-progress: false
+      queue: max
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
