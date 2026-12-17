@@ -1,0 +1,108 @@
+{
+  "productionPublished": false,
+  "candidateOnly": true,
+  "sqliteVersion": "3.45.3",
+  "results": [
+    {
+      "dataset": "fires",
+      "records": 100344,
+      "located": 100344,
+      "jsonBytes": 15162833,
+      "jsonGzipBytes": 3045952,
+      "sqliteBytes": 37228544,
+      "sqliteGzipBytes": 11277936,
+      "buildMs": 27043.52,
+      "openVerifyInflateMs": 1098.35,
+      "viewportsVerified": 53,
+      "queryMedianMs": 0.119,
+      "queryP95Ms": 18.298,
+      "scanMedianMs": 6.503,
+      "spatialPlan": [
+        "SCAN r VIRTUAL TABLE INDEX 2:D1B0D3B2",
+        "SEARCH f USING INTEGER PRIMARY KEY (rowid=?)"
+      ],
+      "sourceSha256": "d8914ee9936f1881b06f8a726a6a7aaed60905a8eb8a703ed420221221ad3e63"
+    },
+    {
+      "dataset": "tor",
+      "records": 10093,
+      "located": 10093,
+      "jsonBytes": 5108476,
+      "jsonGzipBytes": 971312,
+      "sqliteBytes": 7766016,
+      "sqliteGzipBytes": 1595036,
+      "buildMs": 2852.06,
+      "openVerifyInflateMs": 105.62,
+      "viewportsVerified": 53,
+      "queryMedianMs": 0.029,
+      "queryP95Ms": 2.178,
+      "scanMedianMs": 0.605,
+      "spatialPlan": [
+        "SCAN r VIRTUAL TABLE INDEX 2:D1B0D3B2",
+        "SEARCH f USING INTEGER PRIMARY KEY (rowid=?)"
+      ],
+      "sourceSha256": "57ee3aa90bcf06ac458c960cda27baf4441c6cdd4c1d46341169b104a806fa66"
+    },
+    {
+      "dataset": "internet",
+      "records": 174,
+      "located": 174,
+      "jsonBytes": 68033,
+      "jsonGzipBytes": 13362,
+      "sqliteBytes": 131072,
+      "sqliteGzipBytes": 27903,
+      "buildMs": 104.35,
+      "openVerifyInflateMs": 12.77,
+      "viewportsVerified": 53,
+      "queryMedianMs": 0.015,
+      "queryP95Ms": 0.153,
+      "scanMedianMs": 0.011,
+      "spatialPlan": [
+        "SCAN r VIRTUAL TABLE INDEX 2:D1B0D3B2",
+        "SEARCH f USING INTEGER PRIMARY KEY (rowid=?)"
+      ],
+      "sourceSha256": "355f8dda442e7289605c372f590df7f6812047566dd6452c971c2f76a0faf064"
+    },
+    {
+      "dataset": "migration",
+      "records": 22981,
+      "located": 22981,
+      "jsonBytes": 8645789,
+      "jsonGzipBytes": 1121302,
+      "sqliteBytes": 13508608,
+      "sqliteGzipBytes": 2441770,
+      "buildMs": 4429.98,
+      "openVerifyInflateMs": 169.32,
+      "viewportsVerified": 53,
+      "queryMedianMs": 0.054,
+      "queryP95Ms": 5.221,
+      "scanMedianMs": 1.533,
+      "spatialPlan": [
+        "SCAN r VIRTUAL TABLE INDEX 2:D1B0D3B2",
+        "SEARCH f USING INTEGER PRIMARY KEY (rowid=?)"
+      ],
+      "sourceSha256": "c7fd6da3715de3e366c907ac60779c59cf84f98acb32f555057624d53c51473a"
+    },
+    {
+      "dataset": "conflict",
+      "records": 74863,
+      "located": 74863,
+      "jsonBytes": 21405032,
+      "jsonGzipBytes": 3302807,
+      "sqliteBytes": 36216832,
+      "sqliteGzipBytes": 6193527,
+      "buildMs": 14929.44,
+      "openVerifyInflateMs": 890.98,
+      "viewportsVerified": 53,
+      "queryMedianMs": 0.1,
+      "queryP95Ms": 8.51,
+      "scanMedianMs": 6.083,
+      "spatialPlan": [
+        "SCAN r VIRTUAL TABLE INDEX 2:D1B0D3B2",
+        "SEARCH f USING INTEGER PRIMARY KEY (rowid=?)"
+      ],
+      "sourceSha256": "3c750323082024d76b0867345313e144c2f3c968dc1782d79c6eb2a78c6b1fde"
+    }
+  ],
+  "queriesVerified": 265
+}
