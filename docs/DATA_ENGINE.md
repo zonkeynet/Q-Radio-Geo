@@ -52,3 +52,9 @@ The initial Git distribution branch is a rollout channel, not an unlimited archi
 4. Add daily media, SDR, webcam and navigation checks only after individual quality/rights checks. Add modular SQLite exports after checking actual consumers. No new VPS service is needed for phase 1.
 
 Thresholds in the validators are conservative review gates, not guarantees that every record is correct or current. A failed gate must be diagnosed rather than bypassed by reporting success.
+
+## Follow-up, 2026-12-17
+
+Actual scheduled rapid runs [49904613918](https://github.com/zonkeynet/Q-Radio-Geo/actions/runs/49904613918) and [49953710904](https://github.com/zonkeynet/Q-Radio-Geo/actions/runs/49953710904) succeeded for fires/Tor on phase-1 commit `870dce6`. Signed publication and the other schedule groups still require their own verification. Cron configuration does not provide a fixed execution-time guarantee.
+
+The candidate pipeline also exports independent SQLite modules after JSON/report validation. Their archive/database hashes, integrity, bounds and spatial query contract are described in [DATA_MODULES.md](DATA_MODULES.md). They remain unsigned candidate artifacts; the JSON publisher, existing database and app downloads are unchanged. Production module signatures and native consumption are separate release gates.

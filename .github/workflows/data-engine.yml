@@ -17,6 +17,8 @@ on:
       - 'js/connectivity.mjs'
       - 'js/migration.mjs'
       - 'scripts/verify_media_release.py'
+      - 'scripts/dataset_module.py'
+      - 'scripts/test_dataset_module.py'
       - '.github/workflows/data-engine.yml'
   schedule:
     - cron: '17 */3 * * *'
@@ -50,6 +52,7 @@ jobs:
           node --check scripts/build_osint.mjs
           node --test scripts/test_dynamic_datasets.mjs scripts/test_data_trust.mjs scripts/test_data_stage.mjs scripts/test_net.mjs scripts/test_directory.mjs scripts/test_sw.mjs scripts/test_size_budget.mjs
           python3 scripts/test_media_release.py
+          python3 scripts/test_dataset_module.py
           python3 scripts/verify_media_release.py --catalog-only
           node scripts/build_sw.mjs --check
           git diff --exit-code
@@ -118,6 +121,15 @@ jobs:
           assert len(parsed['relays' if name=='tor' else 'items'])==entries[0]['records']
           assert entries[0]['records']>0
           PY
+          python3 scripts/verify_media_release.py --catalog-only
+          git diff --exit-code
+      - name: Export independently checked SQLite module candidate
+        env:
+          DATASET: ${{ matrix.dataset }}
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/qglobe-candidate"
+          python3 scripts/dataset_module.py --dataset "$DATASET" --input "$root/$DATASET.json" --report "$root/report.json" --out "$root/modules"
           python3 scripts/verify_media_release.py --catalog-only
           git diff --exit-code
       - name: Store dataset candidate or failure report
