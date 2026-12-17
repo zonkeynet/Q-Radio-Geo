@@ -18,9 +18,9 @@ test('every module of the start-up graph is preloaded once, and nothing else', (
     assert.deepEqual([...listed].sort(), [...graph].sort());
     assert.equal(new Set(listed).size, listed.length);
     for (const p of listed) assert.ok(existsSync(join(root, p)), p);
-    // Every page module but the entry and the search worker's (it runs in its own worker, which a preload cannot serve).
+    // The search worker and signed dataset reader are deferred; radio/TV start without parsing or opening a data cache.
     const all = readdirSync(join(root, 'js')).filter(f => f.endsWith('.mjs')).map(f => `js/${f}`);
-    assert.deepEqual(all.filter(p => !listed.includes(p)).sort(), ['js/app.mjs', 'js/search.worker.mjs']);
+    assert.deepEqual(all.filter(p => !listed.includes(p)).sort(), ['js/app.mjs', 'js/data-cache.mjs', 'js/data-loader.mjs', 'js/data-trust.mjs', 'js/search.worker.mjs']);
 });
 
 test('the graph follows static imports and re-exports, not comments or dynamic import()', () => {

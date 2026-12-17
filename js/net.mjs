@@ -50,7 +50,7 @@ export function knownSize(url) {
 export function setKnownSizes(map) { sizeMap = map; }
 
 // ---------- one attempt ----------
-async function readOnce(url, { signal, init, firstByteMs, stallMs, onProgress, as }) {
+async function readOnce(url, { signal, init, firstByteMs, stallMs, onProgress, as, maxBytes }) {
     const ctrl = new AbortController();
     let stalled = false, timer = 0, reader = null;
     // Stopping also cancels the body's reader: a read pending on a silent connection ends at once.
@@ -72,6 +72,7 @@ async function readOnce(url, { signal, init, firstByteMs, stallMs, onProgress, a
         // (Read at each step: the manifest may arrive while the file does.)
         const header = name => response.headers?.get?.(name) ?? null; // (a minimal Response, as tests give, has none)
         const length = Number(header('content-length')) || 0, plain = length && !header('content-encoding') ? length : 0;
+        if (plain > maxBytes) { stop(); throw new LoadError(t('net.invalid')); }
         const total = () => knownSize(url) || plain;
         const chunks = [];
         let loaded = 0, last = 0, lastAt = 0;
@@ -81,15 +82,19 @@ async function readOnce(url, { signal, init, firstByteMs, stallMs, onProgress, a
                 const { done, value } = await reader.read();
                 if (done) { if (stalled || signal?.aborted) throw cancelled(); break; }
                 arm(stallMs);
-                chunks.push(value); loaded += value.length;
+                loaded += value.length;
+                if (loaded > maxBytes) { stop(); throw new LoadError(t('net.invalid')); }
+                chunks.push(value);
                 const now = Date.now();
                 if (onProgress && (loaded - last > 131072 || now - lastAt > 250)) { last = loaded; lastAt = now; onProgress({ loaded, total: total() }); }
             }
         } else if (!response.arrayBuffer) {
+            if (as === 'bytes' || Number.isFinite(maxBytes)) throw new LoadError(t('net.invalid'));
             clearTimeout(timer);
             return as === 'text' ? await response.text() : await response.json();
         } else {
             const buffer = new Uint8Array(await response.arrayBuffer());
+            if (buffer.length > maxBytes) throw new LoadError(t('net.invalid'));
             chunks.push(buffer); loaded = buffer.length;
         }
         clearTimeout(timer);
@@ -97,9 +102,11 @@ async function readOnce(url, { signal, init, firstByteMs, stallMs, onProgress, a
         const bytes = new Uint8Array(loaded);
         let offset = 0;
         for (const c of chunks) { bytes.set(c, offset); offset += c.length; }
+        if (as === 'bytes') return bytes;
         const text = new TextDecoder().decode(bytes);
         return as === 'text' ? text : JSON.parse(text);
     } catch (e) {
+        stop();
         throw failure(e);
     } finally { clearTimeout(timer); signal?.removeEventListener('abort', stop); }
 }
@@ -116,8 +123,9 @@ const wait = (ms, signal) => new Promise((resolve, reject) => {
  * (minimums: never below timing.firstByteMs and timing.stallMs), retries (default 2), onProgress({ loaded, total })
  * (total 0 when unknown), onRetry({ attempt, of, error }) before each new attempt.
  */
-export async function getJSON(url, { signal = null, init = {}, firstByteMs = 0, stallMs = 0, retries = 2, onProgress = null, onRetry = null, as = 'json' } = {}) {
-    const opts = { signal, init, firstByteMs: Math.max(timing.firstByteMs, firstByteMs || 0), stallMs: Math.max(timing.stallMs, stallMs || 0), onProgress, as };
+export async function getJSON(url, { signal = null, init = {}, firstByteMs = 0, stallMs = 0, retries = 2, onProgress = null, onRetry = null, as = 'json', maxBytes = Infinity } = {}) {
+    if (!(maxBytes > 0) || !['json', 'text', 'bytes'].includes(as)) throw new LoadError(t('net.invalid'));
+    const opts = { signal, init, firstByteMs: Math.max(timing.firstByteMs, firstByteMs || 0), stallMs: Math.max(timing.stallMs, stallMs || 0), onProgress, as, maxBytes };
     for (let attempt = 0; ; attempt++) {
         try { return await readOnce(url, opts); }
         catch (e) {

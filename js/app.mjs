@@ -927,7 +927,7 @@ async function setMode(next, { remember = true } = {}) {
         cancelled.catch(() => { /* handled below */ });
         try {
             // A live mode's first load is its first refresh too (liveAt): the next one comes after def.live.every.
-            if (def) { const items = await Promise.race([loadDirectory(def, { onProgress, onRetry, signal: run.signal }), cancelled]); dirState[next] ??= { base: items, items, values: initialValues(def), liveAt: def.loadItems ? def.loadedAt : 0,
+            if (def) { const items = await Promise.race([loadDirectory(def, { onProgress, onRetry, signal: run.signal }), cancelled]); dirState[next] ??= { base: items, items, values: initialValues(def), liveAt: def.snapshotRefreshDue ? 0 : def.loadItems ? def.loadedAt : 0,
                 liveStatus: def.loadItems && def.live?.statusText ? def.live.statusText({ note: def.loadNote || '' }) : '' }; }
             else await Promise.race([loadCatalog({ onProgress, onRetry, signal: run.signal }), cancelled]);
         } catch (e) {

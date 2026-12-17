@@ -12,8 +12,8 @@ import { tmpdir } from 'node:os';
 import { inflateRawSync } from 'node:zlib';
 import { createHash, randomUUID } from 'node:crypto';
 import { overpassElements } from './lib/overpass.mjs';
-import { buildFires, buildTor, buildInternet, FIRMS_SOURCES, TOR_URL, OONI_TESTS, ooniUrl, ooniWindow } from './lib/dynamic_datasets.mjs';
-import { validateOsintCandidate } from './lib/dataset_validation.mjs';
+import { buildFires, buildTor, buildInternet, FIRMS_SOURCES, TOR_URL, OONI_TESTS, ooniUrl, ooniWindow, csvObjects } from './lib/dynamic_datasets.mjs';
+import { validateOsintCandidate, sourceCount } from './lib/dataset_validation.mjs';
 
 const args=Object.fromEntries(process.argv.slice(2).reduce((a,v,i,all)=>v.startsWith('--')?[...a,[v.slice(2),all[i+1]]]:a,[]));
 const OUT=resolve(args.out||'out/osint'), BASELINE=resolve(args.baseline||'data'), CACHE=resolve(args.cache||join(tmpdir(),'q-radio-geo-osint'));
@@ -69,23 +69,6 @@ function previous(name){
 }
 const data=(items,sources,extra={})=>({generated_at:new Date().toISOString(),sources,...extra,items});
 
-function* csvRows(text) {
-    let row = [], cur = '', quoted = false;
-    for (let i = 0; i < text.length; i++) {
-        const c = text[i];
-        if (quoted) { if (c === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else quoted = false; } else cur += c; }
-        else if (c === '"') quoted = true;
-        else if (c === ',') { row.push(cur); cur = ''; }
-        else if (c === '\n') { row.push(cur); yield row; row = []; cur = ''; }
-        else if (c !== '\r') cur += c;
-    }
-    if (cur || row.length) { row.push(cur); yield row; }
-}
-/** Streams a CSV as objects with only the wanted columns (big files never become one array of rows). */
-function* csvObjects(text, columns) {
-    const it = csvRows(text.replace(/^﻿/, '')), head = it.next().value, idx = columns.map(c => head.indexOf(c));
-    for (const r of it) if (r.length >= head.length - 1) yield Object.fromEntries(columns.map((c, k) => [c, r[idx[k]] ?? '']));
-}
 const clean = (v, max = 100) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 const round = (v, d = 4) => Math.round(v * 10 ** d) / 10 ** d;
 const valid = (lat, lng) => Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && (lat || lng);
@@ -194,7 +177,7 @@ async function buildSecurity() {
 async function buildConflict() {
     const UCDP = 'https://ucdp.uu.se/downloads';
     const VIOLENCE = { 1: 'State-based', 2: 'Non-state', 3: 'One-sided' };
-    const conflict = [], conflictIds = new Set();
+    const conflict = [], conflictIds = new Set(), sourceReports = [];
     const cols = ['id', 'year', 'type_of_violence', 'conflict_name', 'dyad_name', 'side_a', 'side_b', 'where_prec', 'where_description', 'adm_1', 'country', 'latitude', 'longitude', 'date_start', 'date_end', 'deaths_civilians', 'best'];
     function addConflict(r) {
         if (+r.year < SINCE || conflictIds.has(r.id)) return;
@@ -202,23 +185,26 @@ async function buildConflict() {
         if (!valid(lat, lng)) return;
         conflictIds.add(r.id);
         const it = { id: `u${r.id}`, kind: VIOLENCE[r.type_of_violence] || 'Other', d: r.date_start.slice(0, 10), lat: round(lat), lng: round(lng),
-            conflict: clean(r.conflict_name, 90), a: clean(r.side_a, 70), b: clean(r.side_b, 70), cc: clean(r.country, 50), best: +r.best || 0, prec: +r.where_prec || 0 };
+            conflict: clean(r.conflict_name, 90), a: clean(r.side_a, 70), b: clean(r.side_b, 70), cc: clean(r.country, 50), best: sourceCount(r.best), prec: +r.where_prec || 0 };
         if (r.date_end && r.date_end.slice(0, 10) !== it.d) it.d2 = r.date_end.slice(0, 10);
         if (clean(r.where_description)) it.place = clean(r.where_description, 90);
         if (clean(r.adm_1)) it.adm = clean(r.adm_1, 60);
-        if (+r.deaths_civilians) it.civ = +r.deaths_civilians;
+        if (sourceCount(r.deaths_civilians)) it.civ = sourceCount(r.deaths_civilians);
         conflict.push(it);
     }
-    const gedText = unzipFirst(await cached('ged261-csv.zip', `${UCDP}/ged/ged261-csv.zip`, {}, 24 * 30)).toString('utf8');
+    const gedUrl = `${UCDP}/ged/ged261-csv.zip`, gedRaw = await cached('ged261-csv.zip', gedUrl, {}, 24 * 30);
+    const gedText = new TextDecoder('utf-8', { fatal: true }).decode(unzipFirst(gedRaw));
+    sourceReports.push({id:'ucdp-ged',url:gedUrl,raw_sha256:createHash('sha256').update(gedRaw).digest('hex')});
     for (const r of csvObjects(gedText, cols)) addConflict(r);
     const page = (await cached('ucdp_downloads.html', `${UCDP}/`, {}, 24)).toString('utf8');
     const candidates = [...new Set([...page.matchAll(/href="(https:\/\/ucdp\.uu\.se\/downloads\/candidateged\/GEDEvent_v[\w.]+\.csv)"/g)].map(m => m[1]))];
     for (const url of candidates) {
-        const text = (await cached(url.split('/').pop(), url, {}, 24 * 7)).toString('utf8');
+        const raw = await cached(url.split('/').pop(), url, {}, 24 * 7), text = new TextDecoder('utf-8', { fatal: true }).decode(raw);
+        sourceReports.push({id:url.split('/').pop(),url,raw_sha256:createHash('sha256').update(raw).digest('hex')});
         for (const r of csvObjects(text, cols)) addConflict(r);
     }
     conflict.sort((x, y) => y.d.localeCompare(x.d));
-    return data(conflict,{ucdp:`UCDP Georeferenced Event Dataset 26.1 and candidate events, ${SINCE}– (CC BY 4.0) — https://ucdp.uu.se`},{since:SINCE,latest_event:conflict[0]?.d||null});
+    return data(conflict,{ucdp:`UCDP Georeferenced Event Dataset 26.1 and candidate events, ${SINCE}– (CC BY 4.0) — https://ucdp.uu.se`},{since:SINCE,latest_event:conflict[0]?.d||null,source_reports:sourceReports});
 }
 async function buildWifi() {
     await getCountries();
@@ -253,18 +239,24 @@ async function buildMigration() {
     const MMP_COLS = ['Main ID', 'Incident Type', 'Region of Incident', 'Incident Date', 'Number of Dead', 'Minimum Estimated Number of Missing', 'Number of Survivors',
         'Number of Females', 'Number of Males', 'Number of Children', 'Country of Origin', 'Cause of Death', 'Country of Incident', 'Migration Route',
         'Location of Incident', 'Coordinates', 'Information Source', 'URL', 'Source Quality'];
-    const mmpText = (await cached('mmp_all.csv', 'https://missingmigrants.iom.int/sites/g/files/tmzbdl601/files/report-migrant-incident/Missing_Migrants_Global_Figures_allData.csv', {}, 24)).toString('utf8');
-    const migration = [];
-    const count = v => Math.max(0, Math.round(Number(String(v).replace(/,/g, '')) || 0));
+    const sourceUrl = 'https://missingmigrants.iom.int/sites/g/files/tmzbdl601/files/report-migrant-incident/Missing_Migrants_Global_Figures_allData.csv';
+    const raw = await cached('mmp_all.csv', sourceUrl, {}, 24), mmpText = new TextDecoder('utf-8', { fatal: true }).decode(raw);
+    const migration = [], rejected = { location_or_date: 0, count: 0 };
+    let rows = 0, eligible = 0;
     for (const r of csvObjects(mmpText, MMP_COLS)) {
+        rows++;
         const [lat, lng] = r.Coordinates.split(',').map(Number);
-        if (!valid(lat, lng) || !/^\d{4}-\d{2}-\d{2}/.test(r['Incident Date'])) continue;
+        if (!valid(lat, lng) || !/^\d{4}-\d{2}-\d{2}/.test(r['Incident Date'])) { rejected.location_or_date++; continue; }
+        eligible++;
+        let counts;
+        try { counts = Object.fromEntries([['dead','Number of Dead'],['miss','Minimum Estimated Number of Missing'],['surv','Number of Survivors'],['f','Number of Females'],['m','Number of Males'],['ch','Number of Children']].map(([key,col])=>[key,sourceCount(r[col])])); }
+        catch { rejected.count++; continue; }
         const route = clean(r['Migration Route'], 60), region = clean(r['Region of Incident'], 40);
         const it = { id: clean(r['Main ID'], 30), d: r['Incident Date'].slice(0, 10), g: corridorOf(route, region), lat: round(lat), lng: round(lng),
-            dead: count(r['Number of Dead']), miss: count(r['Minimum Estimated Number of Missing']) };
+            dead: counts.dead, miss: counts.miss };
         if (route) it.route = route;
         if (region) it.region = region;
-        for (const [k, col] of [['surv', 'Number of Survivors'], ['f', 'Number of Females'], ['m', 'Number of Males'], ['ch', 'Number of Children']]) if (count(r[col])) it[k] = count(r[col]);
+        for (const k of ['surv','f','m','ch']) if (counts[k]) it[k] = counts[k];
         for (const [k, col, max] of [['cause', 'Cause of Death', 90], ['cc', 'Country of Incident', 60], ['place', 'Location of Incident', 160], ['origin', 'Country of Origin', 120], ['src', 'Information Source', 120]]) {
             if (clean(r[col]) && !/^unknown$/i.test(clean(r[col]))) it[k] = clean(r[col], max);
         }
@@ -274,7 +266,9 @@ async function buildMigration() {
         migration.push(it);
     }
     migration.sort((x, y) => y.d.localeCompare(x.d));
-    return data(migration,{iom:"IOM's Missing Migrants Project (CC BY 4.0), locations often approximate — https://missingmigrants.iom.int"},{latest_event:migration[0]?.d||null});
+    if (!eligible || rejected.count / eligible > .01) throw Error('IOM invalid count rate exceeds 1%; review source');
+    return data(migration,{iom:"IOM's Missing Migrants Project (CC BY 4.0), locations often approximate — https://missingmigrants.iom.int"},
+        {latest_event:migration[0]?.d||null,source_reports:[{id:'iom',url:sourceUrl,raw_sha256:createHash('sha256').update(raw).digest('hex'),rows,accepted:migration.length,rejected}]});
 }
 
 async function refreshFires(){

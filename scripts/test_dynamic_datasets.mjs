@@ -1,8 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {csvObjects,buildFires,buildTor,buildInternet,ooniWindow,ooniUrl,OONI_TESTS} from './lib/dynamic_datasets.mjs';
-import {validateOsintCandidate} from './lib/dataset_validation.mjs';
+import {validateOsintCandidate,sourceCount} from './lib/dataset_validation.mjs';
 const now=Date.parse('2026-12-14T12:00:00Z');
+test('source counters accept documented integer formatting and never turn invalid values into zero',()=>{
+    for(const text of ['-1','-2','-13','1.5','unknown','1,2'])assert.throws(()=>sourceCount(text),/invalid source count/);
+    assert.equal(sourceCount('1,234'),1234); assert.equal(sourceCount('12.0'),12); assert.equal(sourceCount(''),0);
+});
+test('humanitarian validation rejects calendar rollover and negative or fractional counts',()=>{
+    const row={id:'a',lat:12,lng:20,d:'2026-02-30',dead:1,miss:0};
+    const base={generated_at:new Date(now).toISOString(),sources:{test:'source'},items:[row]};
+    assert.throws(()=>validateOsintCandidate('migration',base,null,now),/event date/);
+    for(const dead of [-1,.5])assert.throws(()=>validateOsintCandidate('migration',{...base,items:[{...row,d:'2026-12-01',dead}]},null,now),/event count/);
+});
 const header='latitude,longitude,bright_ti4,acq_date,acq_time,satellite,confidence,frp,daynight';
 function fire(sat,opts={}){
     const rows=Array.from({length:120},(_,i)=>[30+i/100,10,330,opts.date||'2026-12-14',opts.time||'1000',sat,'n',12,'D'].join(','));

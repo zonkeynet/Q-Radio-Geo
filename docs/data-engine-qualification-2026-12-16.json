@@ -1,0 +1,186 @@
+{
+  "schema": 1,
+  "base": "870dce6eb0fd1f128c8afd2da65d20f7c1932e5e",
+  "recorded_at": "2026-12-16T18:47:12.164486+00:00",
+  "production_published": false,
+  "reader_enabled": false,
+  "private_key_in_repository": false,
+  "scheduled_data_engine_run_verified": false,
+  "physical_android_or_tor_test": false,
+  "javascript_tests": 120,
+  "python_tests": 12,
+  "checks": {
+    "unit": {
+      "phase": "unit",
+      "exitCode": 0,
+      "seconds": 10.87,
+      "logSha256": "310a7b5606fcd22a5a2bae4b9e2821dd90679df764ae3d3c72ec56d151f1d4e0",
+      "command": [
+        "node",
+        "--test",
+        "scripts/test_app_bridge.mjs",
+        "scripts/test_data_stage.mjs",
+        "scripts/test_data_trust.mjs",
+        "scripts/test_directory.mjs",
+        "scripts/test_dynamic_datasets.mjs",
+        "scripts/test_native_app.mjs",
+        "scripts/test_net.mjs",
+        "scripts/test_preload.mjs",
+        "scripts/test_reconcile_radio.mjs",
+        "scripts/test_size_budget.mjs",
+        "scripts/test_stations.mjs",
+        "scripts/test_sw.mjs",
+        "scripts/test_webcams.mjs",
+        "tests/news/place.test.mjs",
+        "tests/news/sign.test.mjs"
+      ]
+    },
+    "python": {
+      "phase": "python",
+      "exitCode": 0,
+      "seconds": 0.66,
+      "logSha256": "ab52749efcc394c1ce33db5e41f8c78ba8100b6c03c3223bda1198ed0d71dd3a",
+      "command": [
+        "python",
+        "scripts/test_media_release.py"
+      ]
+    },
+    "catalog": {
+      "phase": "catalog",
+      "exitCode": 0,
+      "seconds": 2.83,
+      "logSha256": "d6db7f5245b362f18f52344d8163c2eb14b631178a40dc35df1fbd4393fe91bf",
+      "command": [
+        "python",
+        "scripts/verify_media_release.py",
+        "--catalog-only"
+      ]
+    },
+    "swcheck": {
+      "phase": "swcheck",
+      "exitCode": 0,
+      "seconds": 3.41,
+      "logSha256": "562241dcb9c5d0d22328603e973a029cb1b45cf6578cf46b1f5e31dba083728b",
+      "command": [
+        "node",
+        "scripts/build_sw.mjs",
+        "--check"
+      ]
+    },
+    "data-browser": {
+      "phase": "data-browser",
+      "exitCode": 0,
+      "seconds": 11.96,
+      "logSha256": "22776e58f6afc254a99c6811ebaede6993a66b4121c64bea0f27f11ffab4e7ca",
+      "command": [
+        "node",
+        "scripts/test_data_browser.mjs"
+      ]
+    },
+    "sw-browser": {
+      "phase": "sw-browser",
+      "exitCode": 0,
+      "seconds": 36.07,
+      "logSha256": "fc0726a2c56b35e33ab3503e5255623d14be3348596ad283e31121576625853c",
+      "command": [
+        "node",
+        "scripts/test_sw_browser.mjs"
+      ]
+    },
+    "smoke-browser": {
+      "phase": "smoke-browser",
+      "exitCode": 0,
+      "seconds": 265.26,
+      "logSha256": "fe10519e4b5e0248fcdb4b4db791bf255ddb59583e060db558ef1c8f59c88bd6",
+      "command": [
+        "node",
+        "scripts/test_smoke_browser.mjs"
+      ]
+    }
+  },
+  "real_provider_roundtrip": {
+    "testKeyOnly": true,
+    "productionPublished": false,
+    "now": "2026-12-16T12:20:45.745Z",
+    "results": [
+      {
+        "id": "fires",
+        "records": 95429,
+        "bytes": 14375662,
+        "sha256": "30afa7016f80f5f36b792a8d46e24eca3175642d3f36b604bc0d69a24f84b939",
+        "generated": "2026-12-16T11:50:11.718Z",
+        "expires": "2026-12-16T14:50:11.718Z",
+        "sourceReports": 2
+      },
+      {
+        "id": "tor",
+        "records": 10093,
+        "bytes": 5108476,
+        "sha256": "57ee3aa90bcf06ac458c960cda27baf4441c6cdd4c1d46341169b104a806fa66",
+        "generated": "2026-12-16T11:50:17.904Z",
+        "expires": "2026-12-16T16:00:00.000Z",
+        "sourceReports": 1
+      },
+      {
+        "id": "internet",
+        "records": 174,
+        "bytes": 68033,
+        "sha256": "355f8dda442e7289605c372f590df7f6812047566dd6452c971c2f76a0faf064",
+        "generated": "2026-12-16T11:50:17.980Z",
+        "expires": "2026-12-18T00:00:00.000Z",
+        "sourceReports": 7
+      },
+      {
+        "id": "migration",
+        "records": 22981,
+        "bytes": 8645789,
+        "sha256": "c7fd6da3715de3e366c907ac60779c59cf84f98acb32f555057624d53c51473a",
+        "generated": "2026-12-16T12:20:13.570Z",
+        "expires": "2026-12-30T12:20:13.570Z",
+        "sourceReports": 1
+      },
+      {
+        "id": "conflict",
+        "records": 74863,
+        "bytes": 21405032,
+        "sha256": "3c750323082024d76b0867345313e144c2f3c968dc1782d79c6eb2a78c6b1fde",
+        "generated": "2026-12-16T12:20:23.375Z",
+        "expires": "2027-01-20T12:20:23.375Z",
+        "sourceReports": 3
+      }
+    ],
+    "tamperRetained": true
+  },
+  "frozen_files": [
+    {
+      "path": "data/stations.json",
+      "sha256": "590d63928f5468eb3967086916df157b7f31e25ef25c9674187f845ab62a863b",
+      "bytes": 8187562
+    },
+    {
+      "path": "data/places.json",
+      "sha256": "4af95253edb514d05c4ab3570573cdbb3b21df6fa63195fab84e60bb5c5ea29e",
+      "bytes": 1128928
+    },
+    {
+      "path": "data/countries.json",
+      "sha256": "4cf004068c07cbf39014965bb7d5740edf772a78a73124e7016de3b2ef680d55",
+      "bytes": 23822
+    },
+    {
+      "path": "data/summary.json",
+      "sha256": "25a957f259333a12278d21d070bf49fc7a22f2ccb86cfba4023b5532d1757648",
+      "bytes": 4083
+    },
+    {
+      "path": "data/tv.json",
+      "sha256": "8f595d1c5a3d07b142609796bbcc784b2938e07611e9c73f92b76afc84fd28ca",
+      "bytes": 13038
+    },
+    {
+      "path": "db/qp1ng.sqlite.gz",
+      "sha256": "8fb8dbb277f3bb9bb95da1760996df800aef9db63c0dbf0005a740999157481d",
+      "bytes": 34338518
+    }
+  ]
+}
