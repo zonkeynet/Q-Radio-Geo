@@ -38,21 +38,35 @@ export async function stageDataset({ id, candidate, report, root, key, channel =
     atomic(latest, Buffer.from(JSON.stringify(signed.envelope)));
     return { id, version: statement.version, sha256: statement.target.sha256, bytes: candidate.length, records: info.records };
 }
+export async function stageCandidates({ candidates, output, key, channel = DATA_CHANNEL, now = Date.now() }) {
+    const root = join(resolve(output), 'v1'), staged = [], rejected = [];
+    const folders = readdirSync(candidates).filter(name => /^qglobe-data-[a-z]+-candidate$/.test(name))
+        .map(name => ({ id: name.slice('qglobe-data-'.length, -'-candidate'.length), folder: join(candidates, name) }));
+    // download-artifact v8 flattens a single matching artifact even with merge-multiple: false.
+    // Its checksummed report identifies the dataset; the same staging/trust checks still apply.
+    if (existsSync(join(candidates, 'report.json'))) {
+        if (folders.length) throw Error('data_artifact_layout');
+        const report = JSON.parse(readBounded(join(candidates, 'report.json'), 1024 * 1024));
+        const id = report?.datasets?.[0]?.id;
+        if (report?.datasets?.length !== 1 || typeof id !== 'string' || !Object.hasOwn(DATA_POLICIES, id)) throw Error('data_report');
+        folders.push({ id, folder: candidates });
+    }
+    for (const { id, folder } of folders) {
+        if (!Object.hasOwn(DATA_POLICIES, id)) continue;
+        try {
+            const candidate = readBounded(join(folder, id + '.json'), DATA_POLICIES[id].maxBytes);
+            const report = JSON.parse(readBounded(join(folder, 'report.json'), 1024 * 1024));
+            staged.push(await stageDataset({ id, candidate, report, root, key, channel, now }));
+        } catch { rejected.push(id); }
+    }
+    return { staged, rejected };
+}
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
     try {
         const [candidates, output] = process.argv.slice(2);
         if (!candidates || !output || !process.env.DATA_SIGNING_KEY) throw Error('data_setup');
-        const key = JSON.parse(process.env.DATA_SIGNING_KEY), root = join(resolve(output), 'v1'), published = [], rejected = [];
-        for (const dir of readdirSync(candidates).filter(name => /^qglobe-data-[a-z]+-candidate$/.test(name))) {
-            const id = dir.slice('qglobe-data-'.length, -'-candidate'.length);
-            if (!Object.hasOwn(DATA_POLICIES, id)) continue;
-            try {
-                const folder = join(candidates, dir), candidate = readBounded(join(folder, id + '.json'), DATA_POLICIES[id].maxBytes);
-                const report = JSON.parse(readBounded(join(folder, 'report.json'), 1024 * 1024));
-                published.push(await stageDataset({ id, candidate, report, root, key }));
-            } catch { rejected.push(id); }
-        }
-        console.log(JSON.stringify({ staged: published, rejected }, null, 2));
-        if (!published.length) process.exitCode = 1;
+        const result = await stageCandidates({ candidates, output, key: JSON.parse(process.env.DATA_SIGNING_KEY) });
+        console.log(JSON.stringify(result, null, 2));
+        if (!result.staged.length) process.exitCode = 1;
     } catch { console.error('Signed dataset staging failed; check channel setup, key, artifacts and output permissions.'); process.exitCode = 1; }
 }

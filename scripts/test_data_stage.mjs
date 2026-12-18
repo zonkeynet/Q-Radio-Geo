@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes, createHash } from 'node:crypto';
-import { mkdtempSync, rmSync, readFileSync, readdirSync } from 'node:fs';
+import { mkdtempSync, rmSync, readFileSync, readdirSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { loadKey } from './sign_news.mjs';
-import { stageDataset } from './stage_data.mjs';
+import { stageDataset, stageCandidates } from './stage_data.mjs';
 
 const now = Date.parse('2026-12-16T12:00:00Z'), key = { type: 'ed25519', private: randomBytes(32).toString('base64') }, loaded = loadKey(key);
 const channel = { enabled: true, keys: [{ keyid: loaded.keyid, public: loaded.publicHex }] };
@@ -34,4 +34,26 @@ test('untrusted signing key, missing activation and mismatched artifact are fail
     await assert.rejects(stageDataset({ ...args, candidate: Buffer.from('tampered') }), /report_hash/);
     await assert.rejects(stageDataset({ ...args, report: { datasets: [{ ...args.report.datasets[0], records: 99 }] } }), /report_records/);
     assert.deepEqual(readdirSync(root), []);
+});
+
+for (const flat of [false, true]) test(`artifact download layout: ${flat ? 'single flattened' : 'named folder'}`, async t => {
+    const root = temporary(t), candidates = join(root, 'input'), output = join(root, 'output');
+    const folder = flat ? candidates : join(candidates, 'qglobe-data-migration-candidate');
+    mkdirSync(folder, { recursive: true });
+    const payload = candidate();
+    writeFileSync(join(folder, 'migration.json'), payload.candidate);
+    writeFileSync(join(folder, 'report.json'), JSON.stringify(payload.report));
+    const args = { candidates, output, key, channel, now };
+    assert.deepEqual((await stageCandidates(args)).staged.map(x => x.id), ['migration']);
+    const latest = readFileSync(join(output, 'v1/migration.sig.json'));
+    writeFileSync(join(folder, 'migration.json'), 'tampered');
+    assert.deepEqual(await stageCandidates(args), { staged: [], rejected: ['migration'] });
+    assert.deepEqual(readFileSync(join(output, 'v1/migration.sig.json')), latest);
+});
+
+test('flat artifact metadata cannot choose an arbitrary file path', async t => {
+    const candidates = temporary(t), output = temporary(t);
+    writeFileSync(join(candidates, 'report.json'), JSON.stringify({ datasets: [{ id: '../migration' }] }));
+    await assert.rejects(stageCandidates({ candidates, output, key, channel, now }), /data_report/);
+    assert.deepEqual(readdirSync(output), []);
 });
