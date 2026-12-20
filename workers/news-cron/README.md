@@ -1,42 +1,31 @@
 # qp1ng-news-cron
 
-GitHub's own `schedule` ran the news workflow 3 to 8 hours apart in November 2026 instead of every 10 minutes. This
-Cloudflare Worker runs on a cron trigger every 15 minutes and asks GitHub to run `.github/workflows/news.yml` through
-`workflow_dispatch`, which starts at once (verified 2026-11-30: dispatched at 07:50:25 UTC, the file built at 07:50:37).
+One Cloudflare Cron Trigger for Q-Globe, `*/15 * * * *`. The Worker stays private (no workers.dev, preview URL or HTTP route). It dispatches existing GitHub Actions workflows; it never downloads, processes or signs the datasets.
 
-Why 15 minutes: the same freshness for headlines that change over hours, a third fewer requests to the 42 publishers
-(96 rounds a day). A round takes 13–23 s.
+| Job | UTC slot | Workflow |
+| --- | --- | --- |
+| News | every 15 minutes | news.yml |
+| FIRMS + Tor | every hour at :00 | data-engine.yml, rapid |
+| OONI | every day at 02:30 | data-engine.yml, daily |
+| IOM + UCDP | Monday at 04:45 | data-engine.yml, humanitarian |
 
-## Nothing piles up
+Use the event's scheduledTime, not wall-clock execution time. Over one week: 672 Worker invocations, 672 news dispatches, 168 rapid, 7 daily, 1 humanitarian. At most two POSTs per invocation. Both HTTP 200 and 204 acknowledge dispatch, not completion. Each job is attempted independently; ambiguous POST failures are not retried automatically.
 
-- The `news-data` branch holds one commit with no parent, replaced on every run: the repository does not grow.
-- `news.json` is bounded: 48 hours and 900 headlines at most (about 300 KB).
-- No artifacts are uploaded. Run logs follow the repository's retention (Settings → Actions → General → Artifact and
-  log retention: 7 days is enough for this workflow).
-- The Worker keeps nothing: no storage, logs and observability off.
-- Overlapping runs cancel each other (`concurrency`), and a run stops after 8 minutes.
+## Cloudflare Free quota (10072)
 
-- **The build stays on GitHub.** That covers the feeds, the placing tests, the file check and the signature. The
-  Worker sends one request and keeps no data, so the Workers free plan is enough.
-- **The workflow's own schedule stays as a fallback** in case the Worker stops.
+The five Cron Trigger limit applies to the whole account. Do not add a trigger per group. Reuse the existing news Worker slot. If all five slots belong to other services, inspect their schedules and consolidate only after reviewing their purpose. Do not delete the license/mail/feedback Workers. No active routes is expected for a scheduled-only Worker.
 
-## Set up (once)
+Wrangler replaces a Worker's trigger set with the configured array. If the correct trigger already exists but the deployment's schedule update is refused, deploy using a temporary local config **without the triggers property** to preserve the existing trigger; verify it in the dashboard first. Do not remove the last trigger blindly or use an empty array.
 
-1. On GitHub, create a fine-grained personal access token:
-   - **Repository access:** only `zonkeynet/Q-Radio-Geo`.
-   - **Permissions:** Actions: **Read and write**, nothing else.
-   - **Expiry:** one year, written in your calendar.
-2. The Worker is deployed (2026-11-30, version fdfae2f9). Redeploy after a change with `npx wrangler deploy` from
-   this folder, or with `--config` from any folder that has wrangler installed. Then give it the token:
+## Deploy and verify
 
-   ```
-   cd C:\Users\zonke\Documents\GitHub\Q-P1NG\tools\license-worker
-   npx wrangler secret put GITHUB_DISPATCH_TOKEN --config C:\Users\zonke\Documents\GitHub\Q-Radio-Geo\workers\news-cron\wrangler.jsonc
-   ```
+1. Merge the reviewed code after the cron-check workflow passes.
+2. From the repository root, `node --test tests/news/cron.test.mjs`.
+3. `npx wrangler deploy --config workers/news-cron/wrangler.jsonc`.
+4. Keep the existing repository-scoped secret GITHUB_DISPATCH_TOKEN (Actions read/write). Do not reissue or expose it unless it is missing or expired.
+5. In Cloudflare, confirm exactly one trigger, no public route, and successful scheduled executions. In GitHub Actions, confirm News and Data Engine workflow_dispatch runs, correct groups, and successful publication on data-live. Check signed receipt expiry, not just HTTP dispatch success.
 
-   Paste the token at the prompt. It is never written to a file or to the repository. Until it is set, every run stops
-   with "GITHUB_DISPATCH_TOKEN is not set" and does nothing else.
-3. Check that it works: in the Actions tab, News headlines runs should come every 15 minutes and say "workflow_dispatch".
+GitHub's original schedules remain as a fallback during rollout. They can cause additional refreshes; deduplication/freshness-aware fallback and snapshot retention are separate tasks. Do not disable fallback until Cloudflare execution is observed. No signing key changes.
 
 ## Signing the headlines (once)
 

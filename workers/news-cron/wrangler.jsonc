@@ -1,5 +1,5 @@
 {
-  // Dispatches .github/workflows/news.yml every 15 minutes (README.md). One outgoing request per run, no storage.
+  // Exactly one account cron slot; all workflow timing is in planJobs().
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "qp1ng-news-cron",
   "main": "src/worker.js",
@@ -16,7 +16,8 @@
   "vars": {
     "REPO": "zonkeynet/Q-Radio-Geo",
     "WORKFLOW": "news.yml",
+    "DATA_WORKFLOW": "data-engine.yml",
     "REF": "main"
   }
-  // Secret, never here: GITHUB_DISPATCH_TOKEN (npx wrangler secret put GITHUB_DISPATCH_TOKEN).
+  // Existing secret: GITHUB_DISPATCH_TOKEN. Never commit it.
 }
