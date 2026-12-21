@@ -42,7 +42,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: 22
       - name: Verify original release hashes and SQLite against JSON
@@ -80,7 +80,7 @@ jobs:
           git diff --exit-code
       - name: Save verification evidence
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: qglobe-frozen-media-verification
           if-no-files-found: error
@@ -98,7 +98,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: 22
       - name: Check existing catalog and generators
@@ -170,7 +170,7 @@ jobs:
           cd out/release
           sha256sum data/{stations,places,countries,summary,tv}.json db/qp1ng.sqlite.gz sw-manifest.json sw.js index.html > SHA256SUMS
       - name: Save tested release
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: qglobe-tested-release
           if-no-files-found: error
@@ -178,7 +178,7 @@ jobs:
           path: out/release/
       - name: Save generated candidate files
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: qglobe-media-candidate
           if-no-files-found: warn
