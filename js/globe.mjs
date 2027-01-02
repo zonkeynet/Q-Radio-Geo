@@ -4,6 +4,8 @@
  * colours are theme variables. The canvas is transparent: the page background (per theme) shows
  * around the globe.
  */
+import { textTone } from './app-theme.mjs';
+
 let landFeatures = null;
 const loadLand = () => landFeatures ??= fetch(new URL('assets/land.geojson', document.baseURI))
     .then(r => r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`)))
@@ -62,14 +64,16 @@ export function createGlobe(container, onSelect, onManualInput, { lite = false, 
     // or size change starts it again. Pulsing rings keep a slow frame rate instead of a full stop.
     const IDLE_MS = 4000, RING_FRAME_MS = 125;
     const resume = world.resumeAnimation.bind(world), pause = world.pauseAnimation.bind(world);
-    let sleeping = false, idleTimer = null, ringTimer = null;
+    let sleeping = false, idleTimer = null, ringTimer = null, onWake = null;
     const ringing = () => (world.ringsData() || []).length > 0;
     // Decorative CSS loops (reticle, brand dot) rest with the globe: even a slow spin keeps the compositor at 60 fps.
     const idleClass = on => document.documentElement.classList.toggle('globe-idle', on);
+    let wokenAt = 0;
     function wake() {
-        clearTimeout(idleTimer);
+        clearTimeout(idleTimer); wokenAt = performance.now();
         if (sleeping) { sleeping = false; clearInterval(ringTimer); ringTimer = null; idleClass(false); resume(); }
         idleTimer = setTimeout(rest, IDLE_MS);
+        onWake?.();
     }
     function rest() {
         if (world.controls().autoRotate || pointers.size || navigation.getSnapshot().mode !== 'idle') { idleTimer = setTimeout(rest, 1000); return; }
@@ -92,6 +96,8 @@ export function createGlobe(container, onSelect, onManualInput, { lite = false, 
     renderer.setPixelRatio(pixelRatio);
     const small = smallTextures({ maxTexture: renderer.capabilities?.maxTextureSize || 16384 });
     const texture = path => path && textureFile(path, { small });
+    // A drawn surface is all there is under the finger, without map tiles over it: the large pictures unless memory is short.
+    const smallSurface = (navigator.deviceMemory !== undefined && navigator.deviceMemory <= 4) || (renderer.capabilities?.maxTextureSize || 16384) < 4096;
     // The globe is drawn behind the header and the sheet: the camera's view is offset so the globe's centre (and a
     // selection flown to) sits in the middle of the area left visible, not under the sheet.
     let viewOffset = { x: 0, y: 0 }, offsetTarget = { x: 0, y: 0 }, offsetFrame = 0;
@@ -144,8 +150,14 @@ export function createGlobe(container, onSelect, onManualInput, { lite = false, 
         // Objects are built on the layer's next update: retry until every set has one.
         if (missing && retries) setTimeout(() => roundDots(retries - 1), 100);
     }
+    /** A theme colour on the globe: on a drawn style's own ground (dark under a light app, paper under a dark one) a
+     * tone of it that can be seen there. */
+    function dotColor(name) {
+        const color = cssColor(name);
+        return current?.dotsOn && /^#[0-9a-f]{6}$/i.test(color) ? textTone(color, current.dotsOn, 4) : color;
+    }
     function applyDotColors() {
-        const colors = Object.fromEntries(Object.entries(layer.colors).map(([group, name]) => [group, cssColor(name)]));
+        const colors = Object.fromEntries(Object.entries(layer.colors).map(([group, name]) => [group, dotColor(name)]));
         world.particlesColor(s => colors[s.group] || '#ffffff');
         drawRings();
     }
@@ -153,8 +165,8 @@ export function createGlobe(container, onSelect, onManualInput, { lite = false, 
     // stays when the layer changes; colours follow the theme.
     let selected = null, picked = null;
     function drawRings() {
-        const pulses = (layer.pulses || []).map(p => ({ lat: p.lat, lng: p.lng, radius: 1.4, speed: .9, period: 1900, alpha: .75, rgb: rgb(cssColor(p.color)) }));
-        const accent = rgb(cssColor('--accent'));
+        const pulses = (layer.pulses || []).map(p => ({ lat: p.lat, lng: p.lng, radius: 1.4, speed: .9, period: 1900, alpha: .75, rgb: rgb(dotColor(p.color)) }));
+        const accent = rgb(dotColor('--accent'));
         world.ringsData([...pulses,
             ...(selected ? [{ ...selected, speed: 2, period: 850, alpha: 1, rgb: accent }] : []),
             ...(picked ? [{ ...picked, radius: 2.4, speed: 1.6, period: 700, alpha: 1, rgb: accent }] : [])]);
@@ -283,7 +295,22 @@ export function createGlobe(container, onSelect, onManualInput, { lite = false, 
     };
     const textures = new Map(), loading = new Set();
     let themeToken = 0, themeId = null, current = null, activeTiles = null, tintTimer = null;
+    // The drawn surfaces (js/surface.mjs), loaded with the first style that uses one.
+    let surface = null, surfaceWait = null;
+    const loadSurface = () => surfaceWait ??= import('./surface.mjs').then(m => surface = m.createSurface({
+        world, material, renderer, land: loadLand, wake, file: path => textureFile(path, { small: smallSurface }), small: smallSurface,
+        // One frame, without keeping the loop awake: the sun moved a little.
+        once: () => { if (sleeping && !document.hidden) { resume(); pause(); } },
+        pace: () => autoRotate || pointers.size ? 1 : Math.max(0, Math.min(1, (IDLE_MS - 300 - (performance.now() - wokenAt)) / 1800)),
+        onFail: () => { if (current?.surface) setTheme(themeId, current.plain); }
+    })).catch(() => { surfaceWait = null; return null; });
+    /** Keeps a texture Globe.gl has just put on the material: painting another style meanwhile would lose it. */
+    function keepLoaded() {
+        const src = material.map?.image?.src;
+        for (const path of loading) if (src === new URL(path, document.baseURI).href) { textures.set(path, material.map); loading.delete(path); }
+    }
     function paint() {
+        keepLoaded();
         const loaded = current.image && !activeTiles ? textures.get(texture(current.image)) : null;
         material.map = loaded || null;
         // Until its imagery arrives a textured theme shows a dark sphere, not a white one.
@@ -294,11 +321,12 @@ export function createGlobe(container, onSelect, onManualInput, { lite = false, 
     function loadTexture(path) {
         if (textures.has(path) || loading.has(path)) return;
         loading.add(path);
-        const href = new URL(path, document.baseURI).href, started = performance.now();
+        const started = performance.now();
         world.globeImageUrl(path);
         (function waitForTexture() {
-            if (material.map?.image?.src === href) {
-                textures.set(path, material.map); loading.delete(path); paint();
+            keepLoaded();
+            if (textures.has(path)) {
+                paint();
                 // Load timing for the measurement scripts: the first bundled texture on the globe.
                 try { if (!performance.getEntriesByName('qglobe:texture-ready').length) performance.mark('qglobe:texture-ready'); } catch { /* no timing API */ }
             }
@@ -322,6 +350,7 @@ export function createGlobe(container, onSelect, onManualInput, { lite = false, 
         apply(); tintTimer = setInterval(apply, 250);
     }
     function useTiles(tiles, tint) {
+        endDetail();
         if (activeTiles !== tiles.url) {
             world.globeTileEngineMaxLevel(tiles.maxLevel).globeTileEngineUrl((x, y, level) => tileUrl(tiles, x, y, level));
             world.globeTileEngineClearCache();
@@ -332,7 +361,49 @@ export function createGlobe(container, onSelect, onManualInput, { lite = false, 
         }
         tintTiles(tint || '#ffffff');
     }
+    // Close up, a style drawn from a picture (live, aurora, neon) gets that picture's map tiles, drawn in the same way
+    // (surface.dressTile) over the globe, which stays under them while they arrive. From afar nothing is asked for.
+    const DETAIL_IN = .62, DETAIL_OUT = .85;
+    let detail = null, detailTimer = null;
+    const findEngine = () => { let found = null; findGlobeGroup()?.traverse(o => { if (typeof o.updatePov === 'function') found = o; }); return found; };
+    const findSphere = () => { let found = null; findGlobeGroup()?.traverse(o => { if (o.isMesh && o.material === material) found = o; }); return found; };
+    function endDetail() {
+        if (!detail) return;
+        detail = null;
+        const engine = findEngine(), sphere = findSphere();
+        if (engine) delete engine.add;
+        if (sphere) { delete sphere.visible; sphere.visible = true; sphere.scale.setScalar(1); }
+        world.globeTileEngineUrl(null); world.globeTileEngineClearCache(); activeTiles = null;
+        wake();
+    }
+    function startDetail(kind, tiles) {
+        const engine = findEngine(), sphere = findSphere();
+        if (!engine || !sphere) return;
+        detail = kind;
+        // Globe.gl hides its sphere when it has tiles: here it stays, a hair smaller, so the tiles cover it.
+        Object.defineProperty(sphere, 'visible', { get: () => true, set: () => {}, configurable: true });
+        sphere.scale.setScalar(.998);
+        engine.add = function (...meshes) { for (const o of meshes) if (o.material?.map) surface.dressTile(o.material, kind); wake(); return Object.getPrototypeOf(this).add.apply(this, meshes); };
+        activeTiles = null; clearInterval(tintTimer); tintTimer = null;
+        world.globeTileEngineMaxLevel(tiles.maxLevel).globeTileEngineUrl((x, y, level) => tileUrl(tiles, x, y, level));
+        world.globeTileEngineClearCache();
+        activeTiles = `surface:${tiles.url}`;
+        const pov = world.pointOfView();
+        world.pointOfView({ ...pov, altitude: pov.altitude * 1.0001 }, 0);
+    }
+    function checkDetail() {
+        detailTimer = null;
+        const choice = current?.detail, token = themeToken;
+        if (!choice || surface?.mode() !== current.surface) return;
+        const pov = world.pointOfView(), near = pov.altitude < (detail ? DETAIL_OUT : DETAIL_IN);
+        const sun = surface.sunAt(pov), kind = !near ? null : choice.day && sun > (detail === 'day' ? -.05 : .05) ? 'day' : 'night';
+        if (kind === detail) return;
+        if (!kind) { endDetail(); return; }
+        tilesReachable(choice[kind]).then(ok => { if (ok && token === themeToken && kind !== detail) { endDetail(); startDetail(kind, choice[kind]); } });
+    }
+    onWake = () => { if (current?.detail) detailTimer ??= setTimeout(checkDetail, 250); };
     function useGlobeTexture(theme) {
+        endDetail();
         clearInterval(tintTimer); tintTimer = null;
         if (activeTiles) { world.globeTileEngineUrl(null); world.globeTileEngineClearCache(); activeTiles = null; }
         if (theme.image) loadTexture(texture(theme.image));
@@ -341,12 +412,13 @@ export function createGlobe(container, onSelect, onManualInput, { lite = false, 
     /** Call after the page colours have switched (applyThemeCss): dot colours are read from them. */
     function setTheme(id, theme) {
         // Solid globe with land geometry avoids textures, bump maps and remote imagery in lite mode.
-        if (lite) theme = { ...theme, tiles: null, image: null, bump: null, land: theme.land || '#1b5360', landDots: false };
+        if (lite) theme = { ...theme, surface: null, tiles: null, image: null, bump: null, land: theme.land || '#1b5360', landDots: false };
         const token = ++themeToken; themeId = id; current = theme;
         world.atmosphereColor(theme.atmosphere).atmosphereAltitude(theme.atmosphereAltitude).bumpImageUrl(texture(theme.bump) || null);
         wake();
         applyDotColors();
         roundDots();
+        if (!theme.surface) surface?.hide();
         if (!theme.tiles) useGlobeTexture(theme);
         else {
             if (!activeTiles) paint();
@@ -355,7 +427,11 @@ export function createGlobe(container, onSelect, onManualInput, { lite = false, 
                 if (ok) useTiles(theme.tiles, theme.tint); else useGlobeTexture(theme);
             });
         }
-        if (!theme.land) world.hexPolygonsData([]);
+        if (theme.surface) loadSurface().then(s => s?.show(theme.surface, theme, () => token === themeToken)).then(shown => {
+            // Its pictures could not be had, or the graphics driver refused it: the style's plain version.
+            if (!shown && token === themeToken) setTheme(id, theme.plain);
+        });
+        if (!theme.land || theme.surface) world.hexPolygonsData([]);
         else loadLand().then(features => {
             if (token !== themeToken) return;
             world.hexPolygonsData(features).hexPolygonColor(() => theme.land)
@@ -414,9 +490,9 @@ export function createGlobe(container, onSelect, onManualInput, { lite = false, 
         diagnostics: () => {
             const tileColors = {};
             findGlobeGroup()?.traverse(o => { if (o.isMesh && o.material?.map && o.material.type === 'MeshLambertMaterial') { const k = o.material.color ? `#${o.material.color.getHexString()}` : 'none'; tileColors[k] = (tileColors[k] || 0) + 1; } });
-            return { ...navigation.getSnapshot(), viewOffset: { ...offsetTarget }, points: layer.items.length, dotSets: dotSets.length, pixelRatio, theme: themeId, texture: current?.image ? texture(current.image) : null, tiles: activeTiles ? activeTiles.split('/')[6] : null, tileColors, textured: Boolean(material.map), renderer: renderer.info?.render };
+            return { ...navigation.getSnapshot(), viewOffset: { ...offsetTarget }, points: layer.items.length, dotSets: dotSets.length, pixelRatio, theme: themeId, surface: surface?.mode() || null, texture: current?.image ? texture(current.image) : null, tiles: activeTiles ? activeTiles.split('/')[6] : null, detail, tileColors, textured: Boolean(material.map), renderer: renderer.info?.render };
         },
-        destroy() { abort.abort(); clearTimeout(hoverTimer); clearTimeout(pressTimer); clearInterval(tintTimer); resizeObserver.disconnect(); navigation.destroy(); world.pauseAnimation(); renderer.dispose(); },
+        destroy() { surface?.destroy(); abort.abort(); clearTimeout(hoverTimer); clearTimeout(pressTimer); clearInterval(tintTimer); clearTimeout(detailTimer); resizeObserver.disconnect(); navigation.destroy(); world.pauseAnimation(); renderer.dispose(); },
         /** Frames drawn so far (diagnostics and tests of the idle loop). */
         frames: () => renderer.info?.render?.frame ?? 0
     };

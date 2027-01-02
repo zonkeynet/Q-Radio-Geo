@@ -67,6 +67,8 @@ export function saveNote(fields, now = Date.now()) {
 /** error: kind network / data / fatal; retry: whether the page offers a retry. */
 export const postError = (kind, retry = true) => post('error', { kind, retry: Boolean(retry) });
 export const haptic = kind => post('haptic', { kind });
+/** v1.3: the globe style just chosen; the app gives it back in the address (globe=) the next time. */
+export const postGlobeStyle = id => post('globeStyle', { id });
 
 /** An https link opened outside the page by the app, which asks the user first. False when the app cannot. */
 export function openExternal(url, title = '') {

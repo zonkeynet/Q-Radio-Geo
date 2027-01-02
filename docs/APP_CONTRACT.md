@@ -38,6 +38,7 @@ Both sides implement exactly this; any change bumps `v` and is agreed on both si
 | `openExternal` | `{v, type, url, title}` | asks for confirmation in plain words ("Opens outside Q-P1NG: the site will see your connection"), then hands the URL to the system browser; only `https:` URLs, policy permitting |
 | `share` | `{v, type, url, title}` | the existing share flow (QGlobeShare) |
 | `haptic` | `{v, type, kind}` | `kind` is `tick` / `confirm`; light haptic feedback if the user's settings allow it |
+| `globeStyle` | `{v, type, id}` | v1.3: remembers the globe style the user chose (`[a-z][a-z0-9-]*`, ≤ 24) and adds `globe=<id>` to the page's address the next time, since the page's own data is erased on closing; an older app ignores it |
 | `saveNote` | `{v, type, kind, title, text, url, source, published, place}` | v1.2: opens the app's own note preview with these fields; the user confirms there. The app answers nothing; an older app ignores it (below) |
 
 ## Rules
@@ -121,9 +122,14 @@ The fonts are OFL-1.1 or CC0, served unchanged with their embedded notices (the 
 again from the app after a theme change re-sends `setTheme` to the open page.
 
 **Coherent behaviour.** In the app the page's interface always wears the app's theme: its own themes are not offered.
-The `themes` command opens the "Globe style" menu ("Stile del globo"), which changes only the globe: automatic (night
-lights with a dark app theme, Blue Marble with a light one), night lights, Blue Marble (day, with relief), dotted
-continents (in the app's colour). The website keeps its themes and loads no app font.
+The `themes` command opens the "Globe style" strip ("Stile del globo") at the bottom of the page, over the sheet: the
+globe stays in view and the strip stays open while styles are tried. It changes only the globe and the sky behind it:
+automatic (night lights with a dark app theme, Blue Marble with a light one), day and night as they are now (the sun's
+real position), night lights, Blue Marble (day, with relief), northern lights, neon, black and gold, synthwave, old
+atlas, and three in the app's colour: relief map, hologram, dotted continents. The drawn ones come from
+`js/surface.mjs` (one fragment shader per style, bundled pictures only); close up, the ones made from a picture ask NASA
+GIBS for that picture's tiles, as the plain styles do. Where a drawing cannot be shown the style's plain version is.
+The website keeps its themes and loads no app font.
 
 ## Page side (this repository)
 - `js/app-bridge.mjs` implements the contract and `js/app-theme.mjs` its v1.1 theme (palette mapping, title font);
@@ -151,4 +157,5 @@ continents (in the app's colour). The website keeps its themes and loads no app 
   `--qg-heading-size` and `--qg-title-axes` (`data-title-font`, `data-title-pixel` on `<html>`), applied by
   `assets/native-app.css` to `.sheet-title`, `.dir-card-title`, `.sheet-dialog h2`, `.guide-head h2`, `.native-tv
   header b` and `.guide-section h3` only. The metrics table is `TITLE_FONTS` in `js/app-theme.mjs` (from the font files
-  with fontTools). The globe style is kept in `localStorage` (`qradio.globeStyle`).
+  with fontTools). The globe style is kept in `localStorage` (`qradio.globeStyle`) and, between one
+  opening and the next, by the app (`globeStyle`, v1.3: `globe=` in the address; an unknown id is the automatic style).

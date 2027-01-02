@@ -4,7 +4,7 @@ import { icon } from './icons.mjs';
 import { normalize, safeLinkURL } from './core.mjs';
 import { RadioPlayer, stateLabel } from './player.mjs';
 import { createGlobe } from './globe.mjs';
-import { THEMES, GLOBE_STYLES, themeById, savedThemeId, applyThemeCss, globeSettings, globeStyleById, savedGlobeStyleId, saveGlobeStyle } from './themes.mjs';
+import { THEMES, GLOBE_STYLES, themeById, savedThemeId, applyThemeCss, globeSettings, applyGlobeStyle, globeStyleById, savedGlobeStyleId, saveGlobeStyle } from './themes.mjs';
 import { createExplorer, loadDirectory, initialValues, applyFilters, optionCount, searchDirectory, countText, relay } from './directory.mjs';
 import { knownSize } from './net.mjs';
 import { SDR } from './sdr.mjs';
@@ -20,7 +20,7 @@ import { createGuide } from './guide.mjs';
 import { QCAST } from './qcast.mjs';
 import { WEBCAMS, WEBCAM_DB, closeWebcamPlayer } from './webcams.mjs';
 import { webEndpoints } from './qcast-protocol.mjs';
-import { hasNative, post, postState, postLoading, postError, onApp, shareNative, openExternal, haptic, saveNote } from './app-bridge.mjs';
+import { hasNative, post, postState, postLoading, postError, onApp, shareNative, openExternal, haptic, postGlobeStyle, saveNote } from './app-bridge.mjs';
 import { node, iconButton, showAddress } from './ui.mjs';
 import { t, tn, num, region, countryName } from './i18n.mjs';
 // Modes besides radio: each is a directory definition (data, filters, card). User radio (Q-Cast) on the web, and in
@@ -41,6 +41,7 @@ const dirShown = () => applyFilters(dir(), state().items, state().values);
 let theme = themeById(savedThemeId());
 // In the app: the globe style (the page's UI always wears the app theme); null on the website.
 let globeStyle = APP_MODE ? globeStyleById(savedGlobeStyleId()) : null;
+applyGlobeStyle(globeStyle);
 applyThemeCss(theme);
 const approxLabel = p => t(p.loc === 'n' ? 'radio.approxCountry' : 'radio.approxRegion');
 /** Data names in the UI language: a country from its ISO code (catalogue countries.json), the data's name otherwise;
@@ -430,7 +431,7 @@ function setTheme(id) {
 /** In the app: the globe's imagery (the menu's only choice there); colours and fonts stay the app's. */
 function setGlobeStyle(id) {
     globeStyle = globeStyleById(id);
-    saveGlobeStyle(globeStyle);
+    saveGlobeStyle(globeStyle); applyGlobeStyle(globeStyle); postGlobeStyle(globeStyle.id);
     setTheme(theme.id);
 }
 
@@ -688,7 +689,8 @@ function menuKeys(menu, button) {
     menu.addEventListener('keydown', e => {
         const items = [...menu.querySelectorAll('[role^="menuitem"]')], i = items.indexOf(document.activeElement);
         if (e.key === 'Escape') { closeMenus(); button.focus(); }
-        else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus(); }
+        const next = ['ArrowDown', document.dir === 'rtl' ? 'ArrowLeft' : 'ArrowRight'], back = ['ArrowUp', document.dir === 'rtl' ? 'ArrowRight' : 'ArrowLeft'];
+        if (next.includes(e.key) || back.includes(e.key)) { e.preventDefault(); items[(i + (next.includes(e.key) ? 1 : -1) + items.length) % items.length]?.focus(); }
     });
 }
 function menuItem(id, iconName, title, sub, onClick, checkable = true) {
@@ -1173,7 +1175,11 @@ function initKeys() {
             || e.target.closest?.('input, select, textarea, [contenteditable]')) return;
         e.preventDefault(); act();
     });
-    document.addEventListener('pointerdown', e => { if (!e.target.closest?.('.mode-picker, .menu, .tools, #btnMore')) closeMenus(); });
+    document.addEventListener('pointerdown', e => {
+        // The globe can be turned under the open strip of styles, to look at them.
+        if (APP_MODE && !$('themeMenu').hidden && e.target.closest?.('#globeViz')) return;
+        if (!e.target.closest?.('.mode-picker, .menu, .tools, #btnMore')) closeMenus();
+    });
 }
 
 /* ---------- The sheet: peek, half, full on phones (portrait); a side panel otherwise ---------- */
@@ -1511,21 +1517,28 @@ function initThemeMenu() {
     menu.replaceChildren();
     if (APP_MODE) {
         menu.setAttribute('aria-label', t('tools.globeStyle'));
-        menu.append(node('p', 'menu-group', t('tools.globeStyle')));
+        menu.classList.add('style-menu');
+        const head = node('div', 'style-head'), words = node('div'), name = node('b', '', globeStyle.label), note = node('small', '', globeStyle.note), strip = node('div', 'style-strip');
+        const close = iconButton('close', t('common.close'));
+        close.onclick = () => { closeMenus(); $('btnTheme').focus(); };
+        words.append(name, note); head.append(words, close);
         for (const style of GLOBE_STYLES) {
-            const item = node('button', 'menu-item');
+            const item = node('button', 'style-item'), picture = node('span', 'globe-swatch');
             item.type = 'button';
             item.dataset.id = style.id;
             item.setAttribute('role', 'menuitemradio');
             item.setAttribute('aria-checked', String(style.id === globeStyle.id));
-            const swatch = node('span', 'globe-swatch');
-            swatch.dataset.globe = style.id;
-            const text = node('span', 'menu-text');
-            text.append(node('b', '', style.label), node('small', '', style.note));
-            item.append(swatch, text, icon('check', 'icon check'));
-            item.onclick = () => { setGlobeStyle(style.id); closeMenus(); haptic('tick'); };
-            menu.appendChild(item);
+            item.setAttribute('aria-label', `${style.label}. ${style.note}`);
+            picture.dataset.globe = style.id;
+            item.append(picture, node('span', '', style.label));
+            // The strip stays open: the globe changes above it, and the next style is one tap away.
+            item.onclick = () => {
+                setGlobeStyle(style.id); name.textContent = style.label; note.textContent = style.note; haptic('tick');
+                item.scrollIntoView({ inline: 'center', block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+            };
+            strip.append(item);
         }
+        menu.append(head, strip);
     }
     for (const th of APP_MODE ? [] : THEMES) {
         const item = node('button', 'menu-item');
@@ -1653,7 +1666,7 @@ async function start() {
     // The globe is drawn at once, before any data: a layer that fails to load leaves the globe and an error with Retry.
     try {
         // Choosing a point for the app: tapping a station opens nothing and plays nothing; only a long press counts.
-        globe = createGlobe($('globeViz'), item => PICK_MODE ? null : mode === 'radio' ? selectPlace(item) : selectDir(item), () => updateRotate(false),
+        globe = createGlobe($('globeViz'), item => { closeMenus(); return PICK_MODE ? null : mode === 'radio' ? selectPlace(item) : selectDir(item); }, () => updateRotate(false),
             { lite: LITE_MODE, onPick: PICK_MODE ? point => requestNativePick(point.lat, point.lng) : null });
         // Choosing a point for the app: start where the station already is, ringed.
         const pick = PICK_MODE && pickStart();

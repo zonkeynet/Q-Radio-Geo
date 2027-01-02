@@ -134,6 +134,24 @@ body::after { z-index: 2; }
         radial-gradient(1.2px 1.2px at 263px 251px, #dfe9ff 50%, transparent 51%);
     background-size: 280px 280px;
 }
+/* The app's globe styles with their own colours bring their own sky, whatever the app's theme. */
+:root[data-theme="app"][data-globe="live"] { --sky: radial-gradient(ellipse at 50% 42%, #0b1d3c 0%, #040915 55%, #01030a 100%); }
+:root[data-theme="app"][data-globe="aurora"] { --sky: radial-gradient(ellipse at 50% -10%, #0c4a45 0%, #072536 34%, transparent 64%), radial-gradient(ellipse at 50% 60%, #06202a 0%, #020a12 70%); }
+:root[data-theme="app"][data-globe="neon"] { --sky: radial-gradient(ellipse at 0% 20%, #04304a 0%, transparent 48%), radial-gradient(ellipse at 100% 70%, #4d0745 0%, transparent 52%), #07020f; }
+:root[data-theme="app"][data-globe="gold"] { --sky: radial-gradient(ellipse at 50% 42%, #2c2111 0%, #100c07 52%, #050403 100%); }
+:root[data-theme="app"][data-globe="synthwave"] { --sky: linear-gradient(#0d0022 0%, #31064f 46%, #7d1560 78%, #b8305f 100%); }
+:root[data-theme="app"][data-globe="atlas"] { --sky: radial-gradient(ellipse at 50% 42%, #6a4a2b 0%, #3c2716 58%, #20140b 100%); }
+:root[data-theme="app"]:is([data-globe="live"], [data-globe="aurora"], [data-globe="neon"], [data-globe="gold"], [data-globe="synthwave"]) body::before,
+:root[data-theme="app"]:not([data-app-scheme="light"]):is([data-globe="auto"], [data-globe="night"], [data-globe="day"], [data-globe="relief"], [data-globe="hologram"], [data-globe="dots"]) body::before {
+    opacity: .8;
+    background-image:
+        radial-gradient(1px 1px at 31px 47px, #fff 40%, transparent 52%), radial-gradient(1.4px 1.4px at 203px 89px, #cfe3ff 45%, transparent 55%),
+        radial-gradient(1px 1px at 118px 171px, #ffffffb0 40%, transparent 52%), radial-gradient(1px 1px at 287px 263px, #ffffffa0 40%, transparent 52%),
+        radial-gradient(1.8px 1.8px at 77px 303px, #fff 42%, transparent 55%), radial-gradient(1px 1px at 241px 371px, #ffe9c4 40%, transparent 52%),
+        radial-gradient(.8px .8px at 13px 23px, #ffffff80 40%, transparent 55%), radial-gradient(.8px .8px at 97px 61px, #ffffff70 40%, transparent 55%),
+        radial-gradient(.8px .8px at 149px 139px, #ffffff80 40%, transparent 55%), radial-gradient(.8px .8px at 53px 109px, #ffffff60 40%, transparent 55%);
+    background-size: 331px 397px, 331px 397px, 331px 397px, 331px 397px, 331px 397px, 331px 397px, 173px 157px, 173px 157px, 173px 157px, 173px 157px;
+}
 :root[data-theme="neon"] body::before {
     background-image:
         repeating-linear-gradient(0deg, color-mix(in srgb, var(--accent) 7%, transparent) 0 1px, transparent 1px 48px),
@@ -265,13 +283,39 @@ button:disabled { opacity: .38; cursor: not-allowed; }
 .theme-swatch i:nth-child(1) { background: var(--accent); }
 .theme-swatch i:nth-child(2) { background: var(--accent-2); }
 .theme-swatch i:nth-child(3) { background: var(--approx); }
-/* The app's globe styles: a small picture of each globe. */
-.globe-swatch { flex: none; width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--outline-strong); background: #0b1622; }
-.globe-swatch[data-globe="auto"] { background: linear-gradient(135deg, #0b1622 50%, #2f6db3 50%); }
-.globe-swatch[data-globe="night"] { background: radial-gradient(circle at 34% 40%, #ffd27a 0 1.5px, transparent 2px), radial-gradient(circle at 62% 58%, #ffd27a 0 1px, transparent 1.5px),
-    radial-gradient(circle at 48% 30%, #ffe3a8 0 1px, transparent 1.5px), #0b1622; }
-.globe-swatch[data-globe="day"] { background: radial-gradient(circle at 36% 38%, #6f9f58 0 28%, transparent 30%), radial-gradient(circle at 70% 66%, #c9b27a 0 16%, transparent 18%), #2a63a8; }
-.globe-swatch[data-globe="dots"] { background: radial-gradient(circle, var(--accent) 0 1.2px, transparent 1.6px) 0 0 / 5px 5px, var(--bg); }
+/* The app's globe styles: a strip at the bottom, so the globe stays in view while they are tried. Each picture is taken
+   from the globe itself (scripts/build_style_pictures.mjs); the styles in the app's colour are a mask over it. */
+.style-menu { top: auto; bottom: calc(var(--inset-b) + var(--g)); inset-inline: calc(var(--inset-x) + var(--g)); width: auto; max-width: 680px; margin-inline: auto; padding: 10px 0 8px; gap: 0; }
+/* Beside a side panel: over the panel, never over the globe. */
+@media (min-width: 1051px), (min-aspect-ratio: 3/2) and (max-height: 560px) { .style-menu { inset-inline-end: auto; width: min(377px, calc(100vw - 2 * var(--g) - 2 * var(--inset-x))); } }
+.style-menu:not([hidden]) { animation-name: rise; }
+@keyframes rise { from { opacity: 0; translate: 0 12px; } }
+.style-head { display: flex; align-items: center; gap: 8px; padding-inline: 16px 6px; }
+.style-head div { flex: 1; min-width: 0; }
+.style-head b { display: block; font: 600 16px/22px var(--font); color: var(--on-surface); }
+.style-head small { display: block; font: 400 13px/18px var(--font); color: var(--on-surface-variant); }
+.style-strip { display: flex; gap: 2px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scroll-padding-inline: 12px; padding: 8px 10px 4px; scrollbar-width: none; touch-action: pan-x; }
+.style-strip::-webkit-scrollbar { display: none; }
+.style-item { flex: 0 0 92px; scroll-snap-align: start; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 8px 4px 6px; border-radius: 16px; text-align: center;
+    color: var(--on-surface); font: 500 12px/16px var(--font); transition: background var(--dur-fast) var(--ease); }
+.style-item > span:last-child { min-height: 32px; display: grid; align-content: start; overflow-wrap: anywhere; }
+.style-item:hover, .style-item:focus-visible { background: var(--surface-3); }
+.style-item[aria-checked="true"] { color: var(--primary-text, var(--primary)); font-weight: 600; }
+.globe-swatch { position: relative; flex: none; width: 68px; height: 68px; border-radius: 50%; background: #0b1622 url(globe-styles.webp) calc(var(--at, 0) * 12.5%) 0 / 900% 100%; }
+.style-item[aria-checked="true"] .globe-swatch { box-shadow: 0 0 0 3px var(--surface-2), 0 0 0 5px var(--primary); }
+.globe-swatch:is([data-globe="relief"], [data-globe="hologram"], [data-globe="dots"]) { background: var(--bg); }
+.globe-swatch:is([data-globe="relief"], [data-globe="hologram"], [data-globe="dots"])::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: var(--accent);
+    -webkit-mask: url(globe-styles-mask.webp) calc(var(--at, 0) * 50%) 0 / 300% 100%; mask: url(globe-styles-mask.webp) calc(var(--at, 0) * 50%) 0 / 300% 100%; }
+.globe-swatch[data-globe="live"] { --at: 1; }
+.globe-swatch[data-globe="night"] { --at: 2; }
+.globe-swatch[data-globe="day"] { --at: 3; }
+.globe-swatch[data-globe="aurora"] { --at: 4; }
+.globe-swatch[data-globe="neon"] { --at: 5; }
+.globe-swatch[data-globe="gold"] { --at: 6; }
+.globe-swatch[data-globe="synthwave"] { --at: 7; }
+.globe-swatch[data-globe="atlas"] { --at: 8; }
+.globe-swatch[data-globe="hologram"] { --at: 1; }
+.globe-swatch[data-globe="dots"] { --at: 2; }
 
 /* Search results */
 .search-results { position: fixed; z-index: 60; top: calc(var(--header-bottom, 64px) + 8px); inset-inline: calc(var(--inset-x) + var(--g));

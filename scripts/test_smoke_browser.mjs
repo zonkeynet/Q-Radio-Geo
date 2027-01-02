@@ -86,14 +86,45 @@ try {
             assert.equal(await page.evaluate(() => QRadioGlobe.diagnostics().texture), 'assets/textures/earth-night-2k.webp');
             // The theme menu, clicked from the page (the app's header may hide the button). In the app it holds the
             // globe styles only (the page wears the app's theme): Blue Marble and night lights there.
-            const theme = id => page.evaluate(id => { document.getElementById('btnTheme').click(); document.querySelector(`#themeMenu [data-id="${id}"]`).click(); }, id);
+            const theme = id => page.evaluate(id => { if (document.getElementById('themeMenu').hidden) document.getElementById('btnTheme').click(); document.querySelector(`#themeMenu [data-id="${id}"]`).click(); }, id);
             const app = variant === 'app';
-            if (app) assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#themeMenu [data-id]')].map(e => e.dataset.id)), ['auto', 'night', 'day', 'dots']);
+            if (app) assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#themeMenu [data-id]')].map(e => e.dataset.id)), ['auto', 'live', 'night', 'day', 'aurora', 'neon', 'gold', 'synthwave', 'atlas', 'relief', 'hologram', 'dots']);
             await theme(app ? 'day' : 'satellite');
             await page.waitForFunction(() => QRadioGlobe.diagnostics().texture === 'assets/textures/earth-blue-marble-2k.webp' && QRadioGlobe.diagnostics().textured, null, { timeout: 30000 });
             await page.waitForFunction(() => performance.getEntriesByType('resource').some(e => e.name.endsWith('assets/textures/earth-topology.webp')), null, { timeout: 30000 });
             await theme(app ? 'night' : 'tactical');
             await page.waitForFunction(() => QRadioGlobe.diagnostics().texture === 'assets/textures/earth-night-2k.webp' && QRadioGlobe.diagnostics().textured, null, { timeout: 30000 });
+            if (app) await page.locator('#themeMenu .icon-btn').click(); // the app's strip of styles stays open until it is closed
+        });
+        if (variant === 'app') await step('drawn globe styles: each one shows, asks nothing of third parties, and leaves the globe as it was', async () => {
+            const asked = thirdParty.length;
+            const pick = id => page.evaluate(id => { const menu = document.getElementById('themeMenu'); if (menu.hidden) document.getElementById('btnTheme').click(); menu.querySelector(`[data-id="${id}"]`).click(); }, id);
+            for (const id of ['live', 'aurora', 'neon', 'gold', 'synthwave', 'atlas', 'relief', 'hologram']) {
+                await pick(id);
+                await page.waitForFunction(id => QRadioGlobe.diagnostics().surface === id, id, { timeout: 60000 });
+                assert.equal(await page.evaluate(() => document.documentElement.dataset.globe), id);
+                assert.equal(await page.evaluate(() => localStorage.getItem('qradio.globeStyle')), id);
+                // A graphics driver that refuses a drawing makes the page fall back to the plain style: still drawn after some frames.
+                await page.waitForTimeout(1200);
+                assert.equal(await page.evaluate(() => QRadioGlobe.diagnostics().surface), id, `${id} is still drawn`);
+            }
+            assert.equal(await page.evaluate(() => document.getElementById('themeMenu').hidden), false, 'the strip stays open while styles are tried');
+            assert.deepEqual(thirdParty.slice(asked).map(([, url]) => url).filter(url => /gibs\.earthdata/.test(url)), [], 'no map service from afar');
+            // The app erases the page's data on closing and gives the style back in the address.
+            const back = await context.newPage();
+            await back.addInitScript(() => { localStorage.removeItem('qradio.globeStyle'); window.toApp = []; window.qglobeNative = { postMessage: m => window.toApp.push(JSON.parse(m)) }; });
+            await back.goto(`${server.origin}/?app=1&globe=atlas`);
+            assert.equal(await back.evaluate(() => document.documentElement.dataset.globe), 'atlas');
+            await ready(back);
+            await back.evaluate(() => { qglobeApp.command({ v: 1, name: 'themes' }); document.querySelector('#themeMenu [data-id="gold"]').click(); });
+            assert.deepEqual(await back.evaluate(() => toApp.filter(m => m.type === 'globeStyle')), [{ v: 1, type: 'globeStyle', id: 'gold' }]);
+            await back.close();
+            await pick('night');
+            await page.waitForFunction(() => !QRadioGlobe.diagnostics().surface && QRadioGlobe.diagnostics().textured, null, { timeout: 30000 });
+            await page.locator('#themeMenu .icon-btn').click();
+            assert.equal(await page.evaluate(() => document.getElementById('themeMenu').hidden), true);
+            await pick('auto');
+            await page.locator('#themeMenu .icon-btn').click();
         });
         await step('global search and a station card', async () => {
             // In the app the query is set by script: typing is a user gesture, and a tap within the next seconds would
